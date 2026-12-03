@@ -27,6 +27,8 @@ export class CoingeckoClient {
     this.cacheDir = cacheDir;
     this.log = log;
     this.nextAt = new Map(); // host -> earliest time of next request
+    this.rates = new Map(); // host -> current requests per minute
+    this.caps = new Map(); // host -> rate limit reported for this key (see keyInfo)
     this.calls = new Map(); // endpoint template -> { live, cached, skipped }
     mkdirSync(cacheDir, { recursive: true });
   }
@@ -87,10 +89,44 @@ export class CoingeckoClient {
     return data;
   }
 
+  /**
+   * Checks the key without revealing it. Pro: GET /key (plan, rate limit, monthly call credits). Demo: GET /ping.
+   * A rejected key throws an error with .status and a plain-language .hint.
+   */
+  async keyInfo() {
+    if (this.mode === "keyless") return { mode: "keyless" };
+    const { host, hostKey, url } = this.route(this.mode === "pro" ? "/key" : "/ping");
+    let data;
+    try {
+      data = await this.fetchJson(url, host, hostKey);
+    } catch (err) {
+      err.hint = keyHint(this.mode, err);
+      throw err;
+    }
+    const info = { mode: this.mode };
+    if (this.mode === "pro") {
+      info.plan = typeof data?.plan === "string" ? data.plan : null;
+      info.perMin = num(data?.rate_limit_request_per_minute);
+      info.monthlyCredits = num(data?.monthly_call_credit);
+      info.usedThisMonth = num(data?.current_total_monthly_calls);
+      info.remainingThisMonth = num(data?.current_remaining_monthly_calls);
+      if (info.perMin) {
+        // stay a little under the key's own limit
+        const cap = Math.max(1, Math.min(host.perMin, Math.floor(info.perMin * 0.9)));
+        this.caps.set(hostKey, cap);
+        this.rates.set(hostKey, Math.min(this.rate(hostKey, host), cap));
+      }
+    }
+    return info;
+  }
+
   // Adaptive pacing: start at the plan's rate, slow down on every 429, creep back up after successes.
+  cap(hostKey, host) {
+    return this.caps.get(hostKey) ?? host.perMin;
+  }
+
   rate(hostKey, host) {
-    if (!this.rates) this.rates = new Map();
-    if (!this.rates.has(hostKey)) this.rates.set(hostKey, host.perMin);
+    if (!this.rates.has(hostKey)) this.rates.set(hostKey, this.cap(hostKey, host));
     return this.rates.get(hostKey);
   }
 
@@ -132,7 +168,7 @@ export class CoingeckoClient {
         return this.fetchJson(url, host, hostKey, attempt + 1);
       }
     }
-    if (res.ok) this.rates.set(hostKey, Math.min(host.perMin, this.rate(hostKey, host) + 0.2));
+    if (res.ok) this.rates.set(hostKey, Math.min(this.cap(hostKey, host), this.rate(hostKey, host) + 0.2));
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       const err = new Error(`Coingecko API ${res.status} for ${redact(url)}: ${body.slice(0, 200)}`);
@@ -152,6 +188,20 @@ export class CoingeckoClient {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Coingecko answers a key sent to the wrong root URL with a message naming the right one.
+function keyHint(mode, err) {
+  const msg = String(err.message || "");
+  if (mode === "pro" && /demo api key|10011/i.test(msg)) return "This looks like a Demo key: set COINGECKO_PLAN=demo in .env.";
+  if (mode === "demo" && /pro api key|10010/i.test(msg)) return "This looks like a paid (Analyst) key: set COINGECKO_PLAN=pro in .env.";
+  if (err.status === 401 || err.status === 403) return "The key was rejected: check it is pasted in full, with no quotes or spaces, and has not expired.";
+  return "";
 }
 
 function redact(url) {

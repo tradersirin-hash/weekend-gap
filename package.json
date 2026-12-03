@@ -10,6 +10,7 @@
   },
   "scripts": {
     "data": "node scripts/build-data.mjs",
+    "key": "node scripts/check-key.mjs",
     "serve": "node scripts/serve.mjs",
     "test": "node --test"
   }

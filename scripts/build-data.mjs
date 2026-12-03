@@ -58,6 +58,20 @@ async function fetchDataset() {
   const historyFrom = cg.analyst ? ANALYST_HISTORY_FROM : Date.now() - (keyless ? 120 : 178) * DAY;
   log(`Coingecko API mode: ${cg.mode}${cg.analyst ? "" : keyless ? " (reduced build: 25 tokens, 120 days, Analyst-only endpoints skipped)" : " (6 months of history, Analyst-only endpoints skipped)"}`);
 
+  // Check the key before anything else. A rejected or expired key stops the build here, so site/data and any
+  // published report keep the last good build instead of a partial one.
+  if (!keyless) {
+    try {
+      const k = await cg.keyInfo();
+      if (k.plan || k.perMin) log(`  key accepted: plan ${k.plan ?? "?"}, ${k.perMin ?? "?"} requests/min, ${k.remainingThisMonth ?? "?"} of ${k.monthlyCredits ?? "?"} monthly call credits left`);
+      else log("  key accepted");
+    } catch (err) {
+      console.error(`The Coingecko API key was not accepted (${err.status ?? err.message}). ${err.hint || ""}`.trim());
+      console.error("Nothing was rebuilt: site/data still holds the last good build.");
+      process.exit(1);
+    }
+  }
+
   log("1/3 Universe: issuers, Solana tokens, liquidity, pools");
   const universe = await buildUniverse(cg, { log, ...(keyless ? { maxTokens: 25, maxPools: 2 } : {}) });
   const tokens = universe.flatMap((a) => a.tokens);
@@ -89,6 +103,9 @@ async function fetchDataset() {
   } else {
     cg.count("/rwas/{id}/market_chart", "skipped");
   }
+
+  const live = cg.callLog().reduce((t, c) => t + c.live, 0);
+  log(`  ${live} live Coingecko API calls in this build (the rest came from cache/)`);
 
   log("3/3 Solana: mint accounts and issuer mint-authority activity");
   const solana = await readSolana(universe, historyFrom);
