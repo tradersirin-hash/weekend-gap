@@ -203,3 +203,9 @@ details.calls table { font-size: 13px; margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .btn { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
 .btn:hover { background: var(--tint-closed); }
+@media (max-width: 600px) {
+  .brand span { display: none; }
+  .top .wrap { gap: 8px; padding-top: 6px; padding-bottom: 6px; }
+  .nav { margin-left: 0; }
+  .hero-fig .value { font-size: 46px; }
+}

@@ -120,7 +120,7 @@ export function scatter(container, pts, { xTitle, yTitle, ariaLabel, labelTop = 
     }
     // perfect-call diagonal
     el("line", { x1: sx(lo), y1: sy(lo), x2: sx(hi), y2: sy(hi), stroke: "var(--axis)", "stroke-width": 1 }, svg);
-    const dl = el("text", { x: sx(hi * 0.92), y: sy(hi * 0.92) - 6, "text-anchor": "end" }, svg);
+    const dl = el("text", { x: sx(lo * 0.97) + 8, y: sy(lo * 0.97) - 10 }, svg);
     dl.textContent = diagLabel;
 
     const xt = el("text", { x: m.l + iw / 2, y: H - 6, "text-anchor": "middle", class: "lbl" }, svg);
@@ -356,10 +356,15 @@ function nearest(points, ts) {
 
 // ---------- tall segmented bar ----------
 /** parts: [{label, value (0..1), color, text}] */
-export function segbar(parts, ariaLabel) {
+export function segbar(parts, ariaLabel, { legend = true } = {}) {
   const visible = parts.filter((p) => p.value > 0);
-  return `<div class="segbar" role="img" aria-label="${esc(ariaLabel)}">${visible
+  const name = `${ariaLabel}: ${parts.map((p) => `${p.label} ${p.text}`).join(", ")}`;
+  return `<div class="segbar" role="img" aria-label="${esc(name)}">${visible
     .map((p) => `<div style="flex:${p.value} 1 0;background:${p.color}" title="${esc(`${p.label}: ${p.text}`)}">${p.value >= 0.09 ? esc(p.text) : ""}</div>`)
     .join("")}</div>
-  <div class="legend">${parts.map((p) => `<span><i class="box" style="background:${p.color}"></i>${esc(p.label)}</span>`).join("")}</div>`;
+  ${legend ? segLegend(parts) : ""}`;
+}
+
+export function segLegend(parts) {
+  return `<div class="legend">${parts.map((p) => `<span><i class="box" style="background:${p.color}"></i>${esc(p.label)}</span>`).join("")}</div>`;
 }

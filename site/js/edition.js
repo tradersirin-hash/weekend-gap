@@ -158,7 +158,7 @@ function heroDone(e, weekendVol) {
   return `<div class="hero">
     <div class="hero-fig"><div class="label">Direction called</div><div class="value">${a.hits} of ${a.scored}</div><div class="label">stocks and ETFs where the weekend price pointed the same way as ${D(e)}'s gap</div></div>
     <div class="tiles">
-      ${tile("Error removed vs the last close", a.skill === null ? "–" : share(a.skill), "1 − Σ|gap − weekend move| ÷ Σ|gap|")}
+      ${tile("Error removed vs the last close", a.skill === null ? "–" : share(a.skill), a.skillPre === null ? "1 − Σ|gap − weekend move| ÷ Σ|gap|" : `${share(a.skillPre)} by 9:00 AM ET, after US overnight and pre-market trading`)}
       ${tile("Gap priced in by the evening before", a.pricedIn === null ? "–" : share(a.pricedIn), `slope of weekend move on ${D(e)} gap`)}
       ${tile(`Median ${D(e)} gap`, pct(a.medianAbsGap).replace(/^[+−]/, ""), "absolute, last close to 10:00 AM ET")}
       ${tile("Volume on Solana while closed", usd(weekendVol, { compact: true }), "in the measured pools, no US venue open")}

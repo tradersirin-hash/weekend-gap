@@ -1,7 +1,7 @@
 // Season: every measured break, pooled.
 import { mountChrome, stamp, attribution, loadJSON, showError, callsPanel } from "../lib/layout.js";
 import { esc, pct, share, usd, day, num } from "../lib/format.js";
-import { columns, tipRows, segbar } from "../lib/charts.js";
+import { columns, tipRows, segbar, segLegend } from "../lib/charts.js";
 
 mountChrome("season.html");
 const app = document.getElementById("app");
@@ -123,36 +123,38 @@ function notableCard(n) {
   const table = (list) => `<div class="table-scroll"><table><thead><tr><th>Stock</th><th>Break</th><th class="num">Weekend move</th><th class="num">Gap at the open</th><th class="num">Volume while closed</th></tr></thead><tbody>${list
     .map(
       (r) => `<tr><td><a class="sym" href="asset.html?id=${encodeURIComponent(r.asset)}">${esc(r.symbol)}</a><span class="sub">${esc(r.token)}</span></td>
-      <td><a href="index.html?e=${esc(r.break)}">${esc(r.label || r.break)}</a></td>
+      <td><a href="index.html?e=${esc(r.break)}">${esc((r.label || r.break).replace(/^Weekend of /, "").replace(/, \d{4}/, ""))}</a></td>
       <td class="num ${r.move > 0 ? "up" : r.move < 0 ? "down" : ""}">${pct(r.move)}</td>
       <td class="num ${r.gap > 0 ? "up" : r.gap < 0 ? "down" : ""}">${pct(r.gap)}</td>
       <td class="num">${usd(r.weekendVolume, { compact: true })}</td></tr>`,
     )
     .join("")}</tbody></table></div>`;
-  return `<div class="grid-2">
-    <section class="card"><h3>Best weekend calls</h3><p class="small muted">Largest share of the gap the Solana price had already covered when US venues reopened.</p>${table(n.best)}${attribution()}</section>
-    <section class="card"><h3>Weekends Solana got wrong</h3><p class="small muted">Weekend moves that left the price further from the next open than the last close was.</p>${table(n.worst)}${attribution()}</section>
-  </div>`;
+  const note = "Only breaks with at least $25K of Solana volume while the market was shut.";
+  return `<section class="card"><h2>Best weekend calls</h2><p class="small muted">The weekends where the Solana price had already covered the most of the gap when US venues reopened. ${note}</p>${table(n.best)}${attribution()}</section>
+    <section class="card"><h2>Weekends Solana got wrong</h2><p class="small muted">Weekend moves that left the price further from the next open than the last close was. ${note}</p>${table(n.worst)}${attribution()}</section>`;
 }
 
 function authoritiesCard(sol) {
   const list = (sol?.authorities || []).filter((a) => a.total);
   if (!list.length) return "";
   const hs = sol.hourShare || {};
-  const parts = (a) => [
-    { label: "Regular session", value: a.share.open || 0, color: "var(--series-1)", text: share(a.share.open) },
-    { label: "Weeknights and extended hours", value: a.share.weeknight || 0, color: "var(--series-2)", text: share(a.share.weeknight) },
-    { label: "Weekends and holidays", value: a.share.closed || 0, color: "var(--series-3)", text: share(a.share.closed) },
+  const parts = (x) => [
+    { label: "Regular session", value: x.open || 0, color: "var(--series-1)", text: share(x.open, x.open < 0.1 ? 1 : 0) },
+    { label: "Weeknights and extended hours", value: x.weeknight || 0, color: "var(--series-2)", text: share(x.weeknight, x.weeknight < 0.1 ? 1 : 0) },
+    { label: "Weekends and holidays", value: x.closed || 0, color: "var(--series-3)", text: share(x.closed, x.closed < 0.1 ? 1 : 0) },
   ];
   return `<section class="card">
     <div class="card-head"><h2>When issuers create supply on Solana</h2><span class="small muted">read from Solana</span></div>
-    <p class="small muted">Transactions signed by each issuer's mint authorities (the Solana accounts that create new tokens), by US market session. Weekends and holidays are ${share(hs.closed)} of all hours, but only a sliver of these transactions: issuers create supply when they can trade the underlying shares, and leave the weekend price to the pools.</p>
+    <p class="small muted">Transactions signed by each issuer's mint authorities (the Solana accounts that create new tokens), by US market session, against the share of all hours in each session. Issuers are active on Solana while the listed market or its extended hours are open, and almost silent while it is shut, so the weekend price is left to the pools.</p>
+    <h3>All hours <span class="muted small" style="font-weight:500">for comparison: weekends and holidays are ${share(hs.closed)} of the clock</span></h3>
+    ${segbar(parts(hs), "Share of all hours by US market session", { legend: false })}
     ${list
       .map(
-        (a) => `<h3>${a.issuers.map(esc).join(", ")} <span class="muted small" style="font-weight:500">${num(a.total)} transactions by ${a.keys} mint ${a.keys === 1 ? "authority" : "authorities"}${a.complete ? "" : " (latest only)"}${a.unread ? `, ${a.unread} not readable` : ""}</span></h3>
-        ${segbar(parts(a), `Share of ${a.issuers.join(", ")} mint-authority transactions by session`)}`,
+        (a) => `<h3 style="margin-top:14px">${a.issuers.map(esc).join(", ")} <span class="muted small" style="font-weight:500">${share(a.share.closed, 1)} of ${num(a.total)} transactions while closed · ${a.keys} mint ${a.keys === 1 ? "authority" : "authorities"}${a.complete ? "" : " (latest only)"}${a.unread ? `, ${a.unread} not readable` : ""}</span></h3>
+        ${segbar(parts(a.share), `Share of ${a.issuers.join(", ")} mint-authority transactions by session`, { legend: false })}`,
       )
       .join("")}
+    ${segLegend(parts(hs))}
     <p class="attr">Solana JSON-RPC getSignaturesForAddress on each mint authority, failed transactions excluded</p>
   </section>`;
 }

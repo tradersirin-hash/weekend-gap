@@ -315,7 +315,8 @@ function notable(rows, editions) {
     gap: r.gap,
     weekendVolume: r.weekendVolume,
   });
-  const scored = rows.filter((r) => r.status === "scored");
+  // only breaks with real trading on Solana while the market was shut
+  const scored = rows.filter((r) => r.status === "scored" && r.weekendVolume >= 25000);
   const best = scored
     .filter((r) => r.hit)
     .sort((a, b) => b.errNaive - b.errMove - (a.errNaive - a.errMove))
