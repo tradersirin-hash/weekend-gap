@@ -16,7 +16,7 @@ const PRE_IPO_ISSUERS = new Set(["prestocks-ecosystem", "republic-tokenized-pre-
 
 const STABLE_QUOTES = new Set(["USDC", "USDT", "PYUSD", "USDG", "USD1", "USDS", "FDUSD", "AUSD"]);
 
-export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000, maxTokens = 45, log = console.log } = {}) {
+export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000, maxTokens = 45, maxPools = 3, log = console.log } = {}) {
   // 1. issuers and their Solana tokens
   let issuerIds = SOLANA_ISSUERS;
   if (cg.mode !== "keyless") {
@@ -151,7 +151,7 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
         })
         .filter((p) => p.reserve >= 20000)
         .sort((a, b) => b.reserve - a.reserve)
-        .slice(0, 3);
+        .slice(0, maxPools);
     }
     asset.tokens = asset.tokens.filter((t) => t.pools.length);
   }
@@ -159,11 +159,13 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
   return [...assets.values()].filter((a) => a.tokens.length).sort((a, b) => sumVol(b) - sumVol(a));
 }
 
-/** Does RWA r plausibly track token tok? With an Analyst key, check the mint against /rwas/{id}?tokens=true. */
+/**
+ * Does RWA r track token tok? Checks the Solana mint against /rwas/{id}?tokens=true. Without an Analyst key, a
+ * matching name (NVIDIA xStock -> Nvidia) is accepted without that call to save requests.
+ */
 async function confirms(cg, r, tok) {
   const first = r.name.toLowerCase().split(/[\s.,(]/)[0];
-  const nameOk = tok.name.toLowerCase().includes(first);
-  if (!cg.analyst) return nameOk;
+  if (!cg.analyst && tok.name.toLowerCase().includes(first)) return true;
   const info = await cg.get(`/rwas/${r.id}`, { tokens: true }, { tpl: "/rwas/{id}", ttl: 3 * DAY });
   const ok = Boolean(info?.tokens?.some((t) => t.platforms?.solana === tok.mint));
   if (ok) r.issuersAllChains = new Set(info.tokens.map((t) => t.issuer_details?.name).filter(Boolean)).size;

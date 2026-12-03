@@ -32,6 +32,7 @@ export function parseMint(acc) {
   const supply = Number(supplyRaw) / 10 ** decimals;
   return {
     program: acc.owner === TOKEN_2022 ? "Token-2022" : acc.owner === TOKEN_LEGACY ? "Token" : acc.owner,
+    mintAuthority: info.mintAuthority || null,
     decimals,
     supply, // raw supply in whole tokens
     uiSupply: supply * multiplier, // what wallets display
@@ -45,6 +46,31 @@ export function parseMint(acc) {
     paused: ext.pausableConfig ? Boolean(ext.pausableConfig.paused) : null,
     extensions: Object.keys(ext),
   };
+}
+
+/**
+ * Block times of every transaction signed by an account since fromMs (getSignaturesForAddress, newest first,
+ * 1,000 per page). Used on issuers' mint authorities: new tokens are minted by that account, so its activity
+ * shows when an issuer creates supply on Solana.
+ * @returns {Promise<{times:number[], failed:number, complete:boolean}>} times in ms, oldest first
+ */
+export async function signerActivity(rpcUrl, address, fromMs, { maxPages = 30 } = {}) {
+  const times = [];
+  let failed = 0;
+  let before;
+  for (let page = 0; page < maxPages; page++) {
+    const res = await rpc(rpcUrl, "getSignaturesForAddress", [address, { limit: 1000, before, commitment: "confirmed" }]);
+    for (const s of res) {
+      if (!s.blockTime) continue;
+      if (s.blockTime * 1000 < fromMs) return { times: times.reverse(), failed, complete: true };
+      if (s.err) failed++;
+      else times.push(s.blockTime * 1000);
+    }
+    if (res.length < 1000) return { times: times.reverse(), failed, complete: true };
+    before = res[res.length - 1].signature;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return { times: times.reverse(), failed, complete: false };
 }
 
 async function rpc(url, method, params, attempt = 0) {

@@ -1,7 +1,7 @@
 // Season: every measured break, pooled.
 import { mountChrome, stamp, attribution, loadJSON, showError, callsPanel } from "../lib/layout.js";
 import { esc, pct, share, usd, day, num } from "../lib/format.js";
-import { columns, tipRows } from "../lib/charts.js";
+import { columns, tipRows, segbar } from "../lib/charts.js";
 
 mountChrome("season.html");
 const app = document.getElementById("app");
@@ -69,11 +69,12 @@ function render(r) {
         <p class="small muted">The main score compares with the price at 10:00 AM ET. The same weekend moves, scored against later prices on the same day:</p>
         <table><thead><tr><th>Reference</th><th class="num">Stock-weekends</th><th class="num">Error removed</th></tr></thead><tbody>
           <tr><td>10:00 AM ET (main)</td><td class="num">${num(a.n)}</td><td class="num">${share(a.skill)}</td></tr>
-          ${[["11:00", "11:00 AM ET"], ["12:00", "Noon ET"], ["close", "Monday close"]]
+          ${[["11:00", "11:00 AM ET"], ["12:00", "Noon ET"], ["close", "Monday close"], ["allVenues", "All venues, 10:00 AM ET*"]]
+            .filter(([k]) => s.robustness[k]?.n)
             .map(([k, l]) => `<tr><td>${l}</td><td class="num">${num(s.robustness[k]?.n)}</td><td class="num">${share(s.robustness[k]?.skill)}</td></tr>`)
             .join("")}
         </tbody></table>
-        <p class="small muted">Later references also include news from the trading day itself, so some decline is expected.</p>
+        <p class="small muted">Later references also include news from the trading day itself, so some decline is expected.${s.robustness.allVenues?.n ? " *The gap measured on Coingecko's all-venue tokenized price (every issuer, every chain, CEX and DEX), independent of the Solana pool; last 90 days." : ""}</p>
       </section>
       <section class="card">
         <h3>Weekends vs holidays</h3>
@@ -85,6 +86,8 @@ function render(r) {
         ${attribution()}
       </section>
     </div>
+
+    ${authoritiesCard(r.solana)}
 
     <section class="card">
       <h3>Every break</h3>
@@ -111,6 +114,28 @@ function render(r) {
     })),
     { ariaLabel: `Error removed by the weekend price for each of ${byBreak.length} breaks` },
   );
+}
+
+function authoritiesCard(sol) {
+  const list = (sol?.authorities || []).filter((a) => a.total);
+  if (!list.length) return "";
+  const hs = sol.hourShare || {};
+  const parts = (a) => [
+    { label: "Regular session", value: a.share.open || 0, color: "var(--series-1)", text: share(a.share.open) },
+    { label: "Weeknights and extended hours", value: a.share.weeknight || 0, color: "var(--series-2)", text: share(a.share.weeknight) },
+    { label: "Weekends and holidays", value: a.share.closed || 0, color: "var(--series-3)", text: share(a.share.closed) },
+  ];
+  return `<section class="card">
+    <div class="card-head"><h2>When issuers create supply on Solana</h2><span class="small muted">read from Solana</span></div>
+    <p class="small muted">Transactions signed by each issuer's mint authority, by US market session. Weekends and holidays are ${share(hs.closed)} of all hours; the regular session is ${share(hs.open)}.</p>
+    ${list
+      .map(
+        (a) => `<h3>${a.issuers.map(esc).join(", ")} <span class="muted small" style="font-weight:500">${num(a.total)} transactions${a.complete ? "" : " (latest only)"}, ${a.mints} ${a.mints === 1 ? "mint" : "mints"} in this report</span></h3>
+        ${segbar(parts(a), `Share of ${a.issuers.join(", ")} mint-authority transactions by session`)}`,
+      )
+      .join("")}
+    <p class="attr">Solana JSON-RPC getSignaturesForAddress on each mint authority, failed transactions excluded</p>
+  </section>`;
 }
 
 function tile(label, value, sub) {

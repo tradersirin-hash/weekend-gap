@@ -1,14 +1,15 @@
 // Builds the report data in site/data from the Coingecko API and Solana.
 //
-//   npm run data                 fetch (cached in cache/) and rebuild the report
-//   npm run data -- --offline    rebuild the report from the last fetched dataset, no network
+//   npm run data                       fetch (cached in cache/) and rebuild the report
+//   npm run data -- --offline          rebuild the report from the last fetched dataset, no network
+//   npm run data -- --refresh-solana   re-read only the Solana side (mints, issuer activity), then rebuild
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { loadEnv } from "../src/env.mjs";
 import { CoingeckoClient } from "../src/coingecko.mjs";
 import { buildUniverse } from "../src/universe.mjs";
 import { poolCandles } from "../src/candles.mjs";
-import { readMints } from "../src/solana.mjs";
+import { readMints, signerActivity } from "../src/solana.mjs";
 import { buildReport } from "../src/report.mjs";
 
 const DAY = 86400e3;
@@ -18,13 +19,19 @@ const DATASET = "cache/dataset.json";
 
 loadEnv();
 const offline = process.argv.includes("--offline");
+const refreshSolana = process.argv.includes("--refresh-solana");
 const log = (...a) => console.log(...a);
+const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 
 let dataset;
-if (offline) {
+if (offline || refreshSolana) {
   if (!existsSync(DATASET)) throw new Error(`${DATASET} not found: run "npm run data" once with network access`);
   dataset = JSON.parse(readFileSync(DATASET, "utf8"));
-  log(`Offline: using the dataset fetched at ${new Date(dataset.fetchedAt).toISOString()}`);
+  log(`Using the dataset fetched at ${new Date(dataset.fetchedAt).toISOString()}`);
+  if (refreshSolana) {
+    dataset.solana = await readSolana(dataset.universe, dataset.historyFrom);
+    writeFileSync(DATASET, JSON.stringify(dataset));
+  }
 } else {
   dataset = await fetchDataset();
   mkdirSync("cache", { recursive: true });
@@ -45,11 +52,14 @@ async function fetchDataset() {
     plan: (process.env.COINGECKO_PLAN || "pro").toLowerCase(),
     log,
   });
-  const historyFrom = cg.analyst ? ANALYST_HISTORY_FROM : Date.now() - 178 * DAY;
-  log(`Coingecko API mode: ${cg.mode}${cg.analyst ? "" : " (Analyst-only endpoints skipped, 6 months of history)"}`);
+  // Keyless access is rate limited hard, so the keyless build is smaller: the 25 most traded tokens, two pools
+  // each, 120 days. A Demo key gets six months; an Analyst key the full universe since July 2025.
+  const keyless = cg.mode === "keyless";
+  const historyFrom = cg.analyst ? ANALYST_HISTORY_FROM : Date.now() - (keyless ? 120 : 178) * DAY;
+  log(`Coingecko API mode: ${cg.mode}${cg.analyst ? "" : keyless ? " (reduced build: 25 tokens, 120 days, Analyst-only endpoints skipped)" : " (6 months of history, Analyst-only endpoints skipped)"}`);
 
   log("1/3 Universe: issuers, Solana tokens, liquidity, pools");
-  const universe = await buildUniverse(cg, { log });
+  const universe = await buildUniverse(cg, { log, ...(keyless ? { maxTokens: 25, maxPools: 2 } : {}) });
   const tokens = universe.flatMap((a) => a.tokens);
   const pools = tokens.flatMap((t) => t.pools.map((p) => ({ ...p, mint: t.mint, symbol: t.symbol })));
   log(`  ${universe.length} stocks and ETFs, ${tokens.length} Solana tokens, ${pools.length} pools`);
@@ -63,10 +73,25 @@ async function fetchDataset() {
     if (n % 10 === 0 || n === pools.length) log(`  ${n}/${pools.length} pools (${p.symbol} on ${p.dex}: ${candles[p.address].length} hours)`);
   }
 
-  log("3/3 Solana mint accounts");
-  const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-  const solana = await readMints(rpcUrl, tokens.map((t) => t.mint));
-  solana.rpc = new URL(rpcUrl).host;
+  // Analyst plan: hourly all-venue tokenized price per stock (all issuers, all chains, CEX and DEX), last 90 days.
+  // Used as an independent reference for the Monday gap.
+  const rwaCharts = {};
+  if (cg.analyst) {
+    log("   All-venue tokenized price per stock (/rwas/{id}/market_chart)");
+    for (const a of universe) {
+      try {
+        const d = await cg.get(`/rwas/${a.id}/market_chart`, { days: 90, interval: "hourly" }, { tpl: "/rwas/{id}/market_chart", ttl: 3600e3, paid: true });
+        if (d?.tokenized_prices?.length) rwaCharts[a.id] = d.tokenized_prices;
+      } catch (err) {
+        log(`  no market chart for ${a.id}: ${err.message}`);
+      }
+    }
+  } else {
+    cg.count("/rwas/{id}/market_chart", "skipped");
+  }
+
+  log("3/3 Solana: mint accounts and issuer mint-authority activity");
+  const solana = await readSolana(universe, historyFrom);
 
   return {
     fetchedAt: Date.now(),
@@ -75,7 +100,36 @@ async function fetchDataset() {
     historyFrom,
     universe,
     candles,
+    rwaCharts,
     solana,
     calls: cg.callLog(),
   };
+}
+
+async function readSolana(universe, historyFrom) {
+  const tokens = universe.flatMap((a) => a.tokens);
+  const solana = await readMints(rpcUrl, tokens.map((t) => t.mint));
+  solana.rpc = new URL(rpcUrl).host;
+
+  // one entry per mint authority (an issuer usually signs every one of its mints with one key)
+  const authorities = new Map();
+  for (const t of tokens) {
+    const auth = solana.mints[t.mint]?.mintAuthority;
+    if (!auth) continue;
+    const a = authorities.get(auth) || { authority: auth, issuers: new Set(), mints: 0 };
+    a.issuers.add(t.issuer);
+    a.mints++;
+    authorities.set(auth, a);
+  }
+  solana.authorities = [];
+  for (const a of authorities.values()) {
+    try {
+      const act = await signerActivity(rpcUrl, a.authority, historyFrom);
+      solana.authorities.push({ authority: a.authority, issuers: [...a.issuers], mints: a.mints, ...act });
+      log(`  ${[...a.issuers].join(", ")}: ${act.times.length} transactions by the mint authority${act.complete ? "" : " (partial)"}`);
+    } catch (err) {
+      log(`  could not read activity of ${a.authority}: ${err.message}`);
+    }
+  }
+  return solana;
 }

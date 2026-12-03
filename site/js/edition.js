@@ -36,7 +36,7 @@ function render(report, e, liveEdition) {
     ? `<span class="chip">Scored</span>`
     : e.status === "live"
       ? `<span class="chip live"><span class="dot"></span>Live: market closed now</span>`
-      : `<span class="chip live"><span class="dot"></span>Waiting for Monday's reference price</span>`;
+      : `<span class="chip live"><span class="dot"></span>Waiting for ${D(e)}'s reference price</span>`;
 
   const liveStrip =
     liveEdition && liveEdition.id !== e.id
@@ -60,8 +60,8 @@ function render(report, e, liveEdition) {
     ${window}
     ${done ? heroDone(e, weekendVol) : heroLive(e, weekendVol)}
     ${done && measured.length ? `<section class="card">
-      <div class="card-head"><h2>Weekend move vs Monday gap</h2><span class="small muted">one dot per stock or ETF</span></div>
-      <p class="small muted">A dot on the diagonal means the Solana price at ${esc(etTimeShort(t.callAt))} was already where the stock traded 30 minutes after Monday's open. Dots in the shaded quadrants moved the right way.</p>
+      <div class="card-head"><h2>Weekend move vs ${D(e)} gap</h2><span class="small muted">one dot per stock or ETF</span></div>
+      <p class="small muted">A dot on the diagonal means the Solana price at ${esc(etTimeShort(t.callAt))} was already where the stock traded 30 minutes after ${D(e)}'s open. Dots in the shaded quadrants moved the right way.</p>
       <div class="chart" id="scatter"></div>
       ${attribution("Solana pool prices from the onchain OHLCV endpoint")}
     </section>` : ""}
@@ -72,15 +72,32 @@ function render(report, e, liveEdition) {
       ${attribution()}
     </section>
     ${issuerSection(e)}
+    ${activitySection(e)}
+    ${done && measured.length ? `<section class="card">
+      <div class="card-head"><h3>Share this edition</h3><button class="btn" id="copy" type="button">Copy text</button></div>
+      <p class="small" id="share-text">${esc(shareText(e))}</p>
+    </section>` : ""}
     <section class="card">
       <h3>How to read this</h3>
-      <p class="small">Each stock is measured on its most traded Solana pool in the week before the close. <b>Weekend move</b> is the change from the last close to ${esc(etTimeShort(t.callAt))}, when US overnight venues reopen. <b>Monday gap</b> is the change from the last close to 10:00 AM ET on the next session. A stock is <b>called</b> when both point the same way (gaps under 0.25% are not scored). <b>Error removed</b> compares the weekend price with the naive guess that Monday opens where Friday closed. <a href="method.html">Full method</a>.</p>
+      <p class="small">Each stock is measured on its most traded Solana pool in the week before the close. <b>Weekend move</b> is the change from the last close to ${esc(etTimeShort(t.callAt))}, when US overnight venues reopen. <b>${D(e)} gap</b> is the change from the last close to 10:00 AM ET on the next session. A stock is <b>called</b> when both point the same way (gaps under 0.25% are not scored). <b>Error removed</b> compares the weekend price with the naive guess that the stock reopens where it last closed. <a href="method.html">Full method</a>.</p>
       ${callsPanel(report.calls)}
     </section>`;
 
   document.getElementById("ed").addEventListener("change", (ev) => {
     location.search = `?e=${encodeURIComponent(ev.target.value)}`;
   });
+  const copy = document.getElementById("copy");
+  if (copy) {
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("share-text").textContent);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Select the text to copy";
+      }
+      setTimeout(() => (copy.textContent = "Copy text"), 2500);
+    });
+  }
 
   if (done && measured.length) {
     scatter(
@@ -91,15 +108,15 @@ function render(report, e, liveEdition) {
         label: r.symbol,
         tip: tipRows(`${r.symbol} · ${r.token}`, [
           ["Weekend move", pct(r.move)],
-          ["Monday gap", pct(r.gap)],
+          [`${D(e)} gap`, pct(r.gap)],
           ["Error left", pct(r.errMove, 2).replace(/^[+−]/, "")],
           ["Friday-close error", pct(r.errNaive, 2).replace(/^[+−]/, "")],
         ]),
       })),
       {
         xTitle: `Solana move by ${etTimeShort(t.callAt)}`,
-        yTitle: "Monday gap at 10:00 AM ET",
-        ariaLabel: `Scatter of weekend move against Monday gap for ${measured.length} stocks`,
+        yTitle: `${D(e)} gap at 10:00 AM ET`,
+        ariaLabel: `Scatter of weekend move against ${D(e)} gap for ${measured.length} stocks`,
       },
     );
   }
@@ -108,7 +125,23 @@ function render(report, e, liveEdition) {
 function lede(e) {
   const a = e.agg;
   if (!a.scored) return "Every stock opened within 0.25% of its last close, so there was no direction to call.";
-  return `When the US market reopened, the Solana price set over the break had pointed the right way for <b>${a.hits} of ${a.scored}</b> tokenized stocks and ETFs, and removed <b>${share(Math.max(0, a.skill))}</b> of the error of assuming Monday would open at the last close.${a.skill < 0 ? " This time the weekend price did worse than the last close." : ""}`;
+  return `When the US market reopened, the Solana price set over the break had pointed the right way for <b>${a.hits} of ${a.scored}</b> tokenized stocks and ETFs, and removed <b>${share(Math.max(0, a.skill))}</b> of the error of assuming the stocks would reopen at the last close.${a.skill < 0 ? " This time the weekend price did worse than the last close." : ""}`;
+}
+
+/** A factual one-paragraph summary people can paste elsewhere. */
+function shareText(e) {
+  const a = e.agg;
+  const big = e.rows.filter((r) => r.status === "scored").sort((p, q) => Math.abs(q.gap) - Math.abs(p.gap))[0];
+  const url = `${location.origin}${location.pathname}?e=${e.id}`;
+  return [
+    `Weekend Gap, ${e.label}:`,
+    `while Wall Street was closed, the Solana price of ${a.scored} tokenized US stocks and ETFs pointed the same way as the next open for ${a.hits} of them`,
+    a.skill !== null ? `and removed ${share(Math.max(0, a.skill))} of the error of assuming they would reopen at the last close.` : ".",
+    big ? `Largest gap: ${big.symbol} ${pct(big.gap)} (Solana had ${pct(big.move)} by the evening before).` : "",
+    `Data by Coingecko API. ${url}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function liveLede(e) {
@@ -122,11 +155,11 @@ function liveLede(e) {
 function heroDone(e, weekendVol) {
   const a = e.agg;
   return `<div class="hero">
-    <div class="hero-fig"><div class="label">Direction called</div><div class="value">${a.hits} of ${a.scored}</div><div class="label">stocks and ETFs where the weekend price pointed the same way as Monday's gap</div></div>
+    <div class="hero-fig"><div class="label">Direction called</div><div class="value">${a.hits} of ${a.scored}</div><div class="label">stocks and ETFs where the weekend price pointed the same way as ${D(e)}'s gap</div></div>
     <div class="tiles">
       ${tile("Error removed vs the last close", a.skill === null ? "–" : share(a.skill), "1 − Σ|gap − weekend move| ÷ Σ|gap|")}
-      ${tile("Gap priced in by the evening before", a.pricedIn === null ? "–" : share(a.pricedIn), "slope of weekend move on Monday gap")}
-      ${tile("Median Monday gap", pct(a.medianAbsGap).replace(/^[+−]/, ""), "absolute, last close to 10:00 AM ET")}
+      ${tile("Gap priced in by the evening before", a.pricedIn === null ? "–" : share(a.pricedIn), `slope of weekend move on ${D(e)} gap`)}
+      ${tile(`Median ${D(e)} gap`, pct(a.medianAbsGap).replace(/^[+−]/, ""), "absolute, last close to 10:00 AM ET")}
       ${tile("Volume on Solana while closed", usd(weekendVol, { compact: true }), "in the measured pools, no US venue open")}
     </div>
   </div>`;
@@ -152,7 +185,7 @@ function tile(label, value, sub) {
 
 function table(e, rows) {
   const done = e.status === "complete";
-  const head = `<tr><th>Stock</th><th>Main Solana token</th><th class="num">Last close</th><th class="num">Weekend move</th>${done ? `<th class="num">Monday gap</th><th>Called?</th><th class="num">Error left</th>` : ""}<th class="num">Volume while closed</th></tr>`;
+  const head = `<tr><th>Stock</th><th>Main Solana token</th><th class="num">Last close</th><th class="num">Weekend move</th>${done ? `<th class="num">${D(e)} gap</th><th>Called?</th><th class="num">Error left</th>` : ""}<th class="num">Volume while closed</th></tr>`;
   const body = rows
     .map(
       (r) => `<tr>
@@ -191,6 +224,28 @@ function issuerSection(e) {
     <div class="table-scroll"><table><thead><tr><th>Stock</th><th>Weekend move by issuer</th><th class="num">Spread</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${attribution("issuers from /rwas/{id} and /rwas/issuers/{id}")}
   </section>`;
+}
+
+function activitySection(e) {
+  const list = e.issuerActivity || [];
+  if (!list.length) return "";
+  const t = e.times;
+  const rows = list
+    .map(
+      (a) => `<tr><td>${a.issuers.map(esc).join(", ")}</td><td class="num">${a.lastSession}</td><td class="num"><b>${a.closed}</b></td><td class="num">${a.nextSession ?? "–"}</td></tr>`,
+    )
+    .join("");
+  return `<section class="card">
+    <div class="card-head"><h2>Issuers on Solana during the break</h2><span class="small muted">read from Solana</span></div>
+    <p class="small muted">Transactions signed by each issuer's mint authority, the Solana account that creates new tokens. While no US venue trades the stock, an issuer cannot hedge new tokens, so supply on Solana stays put and the price is left to the pools.</p>
+    <div class="table-scroll"><table><thead><tr><th>Issuer</th><th class="num">7 h before the close</th><th class="num">While closed (${esc(etTimeShort(t.closedStart))} to ${esc(etTimeShort(t.callAt))})</th><th class="num">First 7 h after the open</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="attr">Solana JSON-RPC getSignaturesForAddress on each mint authority</p>
+  </section>`;
+}
+
+/** Weekday the market reopens on: "Monday", or "Friday" after Thanksgiving. */
+function D(e) {
+  return new Date(`${e.nextSession}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 }
 
 function median(xs) {

@@ -201,3 +201,5 @@ details.calls table { font-size: 13px; margin-top: 8px; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .loading { color: var(--text-muted); padding: 40px 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.btn:hover { background: var(--tint-closed); }

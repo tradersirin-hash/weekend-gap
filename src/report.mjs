@@ -46,6 +46,8 @@ export function buildReport(ds) {
       };
       const row = measureBreak(allPools, b, now, extra);
       if (row.status === "no-data") continue;
+      const allVenues = venueGap(ds.rwaCharts?.[asset.id], b, now);
+      if (allVenues !== null) row.alt.allVenues = allVenues;
       const tok = tokenOfPool.get(row.pool);
       const flags = [];
       const sc = mints[tok.mint]?.scaledUiAmount;
@@ -158,6 +160,23 @@ export function buildReport(ds) {
     };
   }
 
+  // issuers' mint authorities on Solana: when do they sign transactions?
+  const authorities = (ds.solana?.authorities || []).map((a) => {
+    const counts = { open: 0, weeknight: 0, closed: 0 };
+    for (const t of a.times) counts[sessionGroup(sessionOf(Math.floor(t / H) * H + H / 2))]++;
+    return {
+      authority: a.authority,
+      issuers: a.issuers,
+      mints: a.mints,
+      total: a.times.length,
+      complete: a.complete,
+      from: a.complete ? ds.historyFrom : a.times[0] ?? null,
+      counts,
+      times: a.times,
+    };
+  });
+  const hourShare = sessionHourShare(ds.historyFrom, now, sessionOf);
+
   // per-break editions, newest first
   const editions = breaks
     .map((b) => {
@@ -191,6 +210,15 @@ export function buildReport(ds) {
         agg,
         rows: rows.sort((x, y) => (y.lookbackVolume || 0) - (x.lookbackVolume || 0)),
         issuerCalls,
+        // transactions signed by each issuer's mint authority while no US venue traded the stocks
+        issuerActivity: authorities
+          .filter((a) => a.from === null || a.from <= b.closedStart)
+          .map((a) => ({
+            issuers: a.issuers,
+            closed: a.times.filter((t) => t >= b.closedStart && t < Math.min(b.callAt, now)).length,
+            lastSession: a.times.filter((t) => t >= b.lastClose - 7 * H && t < b.closedStart).length,
+            nextSession: b.nextOpen <= now ? a.times.filter((t) => t >= b.nextOpen && t < Math.min(b.nextOpen + 7 * H, now)).length : null,
+          })),
       };
     })
     .filter(Boolean)
@@ -207,7 +235,7 @@ export function buildReport(ds) {
       weekend: aggregate(done.filter((r) => editionKind(editions, r.break) === "weekend")),
       holiday: aggregate(done.filter((r) => editionKind(editions, r.break) !== "weekend")),
     },
-    robustness: robustness(done, ["11:00", "12:00", "close"]),
+    robustness: robustness(done, ["11:00", "12:00", "close", "allVenues"]),
     byBreak: editions
       .filter((e) => e.status === "complete")
       .map((e) => ({ id: e.id, label: e.label, kind: e.kind, ...pick(e.agg, ["n", "scored", "hits", "hitRate", "skill", "pricedIn", "medianAbsGap"]) }))
@@ -219,7 +247,17 @@ export function buildReport(ds) {
     mode: ds.mode,
     analyst: ds.analyst,
     historyFrom: ds.historyFrom,
-    solana: { slot: ds.solana?.slot ?? null, readAt: ds.solana?.readAt ?? null, rpc: ds.solana?.rpc ?? null },
+    solana: {
+      slot: ds.solana?.slot ?? null,
+      readAt: ds.solana?.readAt ?? null,
+      rpc: ds.solana?.rpc ?? null,
+      hourShare,
+      authorities: authorities.map(({ times, ...a }) => ({
+        ...a,
+        share: Object.fromEntries(Object.entries(a.counts).map(([k, v]) => [k, a.total ? round(v / a.total, 4) : null])),
+        byWeekday: weekdayCounts(times),
+      })),
+    },
     calls: ds.calls,
     season,
     assets: assetsOut,
@@ -229,6 +267,42 @@ export function buildReport(ds) {
   const files = { "report.json": report, ...assetFiles };
   for (const e of editions) files[`editions/${e.id}.json`] = e;
   return files;
+}
+
+/**
+ * Gap measured on the all-venue tokenized price (/rwas/{id}/market_chart, hourly): from the last close to
+ * 10:00 AM ET. Independent of the Solana pool used for the weekend move. null when the chart does not cover it.
+ */
+function venueGap(points, b, now) {
+  if (!points?.length || b.refAt > now) return null;
+  const at = (t) => {
+    let best = null;
+    for (const [ms, p] of points) {
+      if (ms > t) break;
+      best = [ms, p];
+    }
+    return best && t - best[0] <= 90 * 60e3 ? best[1] : null;
+  };
+  const c = at(b.lastClose);
+  const r = at(b.refAt);
+  return c && r ? r / c - 1 : null;
+}
+
+/** Share of all hours in [from, to) that fall in each session group. */
+function sessionHourShare(from, to, sessionOf) {
+  const c = { open: 0, weeknight: 0, closed: 0 };
+  for (let t = Math.floor(from / H) * H; t < to; t += H) c[sessionGroup(sessionOf(t + H / 2))]++;
+  const n = c.open + c.weeknight + c.closed;
+  return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, n ? round(v / n, 4) : null]));
+}
+
+/** Transactions per US Eastern weekday, Monday first. */
+function weekdayCounts(times) {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const out = Object.fromEntries(names.map((n) => [n, 0]));
+  const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" });
+  for (const t of times) out[fmt.format(new Date(t))]++;
+  return out;
 }
 
 function editionKind(editions, id) {

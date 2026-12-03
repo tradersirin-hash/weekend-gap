@@ -24,7 +24,13 @@ cd weekend-gap
 cp env.example .env        # Windows PowerShell: Copy-Item env.example .env
 ```
 
-Put your Coingecko API key in `.env` (`COINGECKO_API_KEY=…`, and `COINGECKO_PLAN=pro` for an Analyst or other paid key, `demo` for a free Demo key). Without a key the build still runs on public keyless access, but more slowly and with six months of history.
+Put your Coingecko API key in `.env` (`COINGECKO_API_KEY=…`, and `COINGECKO_PLAN=pro` for an Analyst or other paid key, `demo` for a free Demo key).
+
+| Key | What `npm run data` builds |
+|---|---|
+| Analyst (or any paid plan) | Every liquid tokenized stock and ETF on Solana, every break since July 2025, plus the all-venue reference check |
+| Demo | The same universe, six months of history |
+| None | A reduced build on public keyless access: the 25 most traded tokens, two pools each, 120 days. Keyless access is rate limited, so the first run takes a while (about an hour); later runs reuse the cache |
 
 ```bash
 npm run data     # fetch from the Coingecko API and Solana, then build site/data
@@ -48,6 +54,7 @@ Coingecko data is the whole report. The build calls these endpoints (the site li
 | `/onchain/networks/solana/tokens/multi/{addresses}` | Solana liquidity and 24h volume for every candidate token, 30 per call |
 | `/onchain/networks/solana/tokens/{address}/pools` | The pools each token trades in, with DEX and pair |
 | `/onchain/networks/solana/pools/{pool_address}/ohlcv/hour` | Hourly USD price and volume per pool: every number in the scorecards |
+| `/rwas/{id}/market_chart` | Hourly all-venue tokenized price (every issuer, every chain, CEX and DEX): an independent second reference for the gap at the open (Analyst key) |
 
 With an Analyst key, pool OHLCV history reaches back to the first weekend of tokenized stocks on Solana (July 2025). Without one, six months. Every chart and table on the site carries "Data by Coingecko API".
 
@@ -55,6 +62,7 @@ With an Analyst key, pool OHLCV history reaches back to the first weekend of tok
 
 - **Solana onchain market data.** Every price in the report is a Solana DEX pool price (Raydium, Orca, Meteora and others), read through the Coingecko onchain endpoints. The question the report answers is about Solana itself: how well Solana's 24/7 markets price US stocks while their home market is closed.
 - **Solana mint accounts.** The build reads every token mint straight from Solana with JSON-RPC `getMultipleAccounts` (`jsonParsed`). Tokenized stocks are Token-2022 mints, many with the Scaled UI Amount extension, whose multiplier the issuer changes to pass on dividends and splits. A change that takes effect during a break would look like a price gap without any news, so Weekend Gap shows each mint's current and scheduled multiplier and flags breaks that contain a scheduled change. It also shows the token program, extensions, supply on Solana and pause state.
+- **Issuer activity on Solana.** Each issuer signs its mints with one mint authority (xStocks uses one key for all of its tokens). The build reads every transaction that key signed over the report period (`getSignaturesForAddress`) and splits them by US market session. Each edition shows how many transactions the issuers signed before the close, while the market was shut and after the open: the onchain side of why weekend prices are left to the pools.
 
 ## Method in short
 
