@@ -233,12 +233,12 @@ function activitySection(e) {
   const t = e.times;
   const rows = list
     .map(
-      (a) => `<tr><td>${a.issuers.map(esc).join(", ")}</td><td class="num">${a.lastSession}</td><td class="num"><b>${a.closed}</b></td><td class="num">${a.nextSession ?? "–"}</td></tr>`,
+      (a) => `<tr><td>${a.issuers.map(esc).join(", ")}<span class="sub">${a.keys} mint ${a.keys === 1 ? "authority" : "authorities"}</span></td><td class="num">${a.lastSession}</td><td class="num"><b>${a.closed}</b></td><td class="num">${a.nextSession ?? "–"}</td></tr>`,
     )
     .join("");
   return `<section class="card">
     <div class="card-head"><h2>Issuers on Solana during the break</h2><span class="small muted">read from Solana</span></div>
-    <p class="small muted">Transactions signed by each issuer's mint authority, the Solana account that creates new tokens. While no US venue trades the stock, an issuer cannot hedge new tokens, so supply on Solana stays put and the price is left to the pools.</p>
+    <p class="small muted">Transactions signed by each issuer's mint authorities, the Solana accounts that create new tokens. Over the season, issuers sign very few of them while no US venue trades the stocks: supply on Solana mostly stays put and the weekend price is left to the pools.</p>
     <div class="table-scroll"><table><thead><tr><th>Issuer</th><th class="num">7 h before the close</th><th class="num">While closed (${esc(etTimeShort(t.closedStart))} to ${esc(etTimeShort(t.callAt))})</th><th class="num">First 7 h after the open</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="attr">Solana JSON-RPC getSignaturesForAddress on each mint authority</p>
   </section>`;

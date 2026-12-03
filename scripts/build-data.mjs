@@ -128,6 +128,7 @@ async function readSolana(universe, historyFrom) {
       solana.authorities.push({ authority: a.authority, issuers: [...a.issuers], mints: a.mints, ...act });
       log(`  ${[...a.issuers].join(", ")}: ${act.times.length} transactions by the mint authority${act.complete ? "" : " (partial)"}`);
     } catch (err) {
+      solana.authorities.push({ authority: a.authority, issuers: [...a.issuers], mints: a.mints, error: err.message });
       log(`  could not read activity of ${a.authority}: ${err.message}`);
     }
   }

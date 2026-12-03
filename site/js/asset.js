@@ -98,16 +98,36 @@ function render(a, d) {
     </section>`;
 
   const bands = closedBands(d.chart);
+  const jumps = splitMarks(d.chart);
+  if (jumps.length) {
+    document.getElementById("price").insertAdjacentHTML(
+      "afterend",
+      `<p class="small muted">Vertical line: the token price changed by more than 30% within an hour (${jumps.map((j) => esc(et(j.at))).join(", ")}), most likely a split passed on through the token's multiplier.</p>`,
+    );
+  }
   lineChart(
     document.getElementById("price"),
     d.chart.map((c, i) => ({ name: c.token, color: SERIES[i], points: c.points.map((p) => [p[0], p[1]]) })),
     {
       bands,
+      marks: jumps,
       ariaLabel: `Hourly Solana price of ${a.symbol} over six weeks with market-closed periods shaded`,
       timeLabel: (ms) => `${et(ms)} · ${sessionName(session(ms))}`,
       yFmt: (v) => "$" + v.toFixed(v >= 100 ? 0 : 2),
     },
   );
+}
+
+/** Hour-to-hour price jumps above 30%: splits and similar corporate actions. */
+function splitMarks(chart) {
+  const out = [];
+  for (const c of chart) {
+    for (let i = 1; i < c.points.length; i++) {
+      const r = c.points[i][1] / c.points[i - 1][1];
+      if (r > 1.3 || r < 1 / 1.3) out.push({ at: c.points[i][0] * 1000 });
+    }
+  }
+  return out.filter((m, i) => !out.slice(0, i).some((q) => Math.abs(q.at - m.at) < 48 * 3600e3));
 }
 
 function sessionName(s) {

@@ -41,6 +41,8 @@ function render(r) {
       ${attribution("Solana pool prices from the onchain OHLCV endpoint")}
     </section>
 
+    ${notableCard(s.notable)}
+
     <section class="card">
       <div class="card-head"><h2>By stock</h2><span class="small muted">over every break measured</span></div>
       <div class="table-scroll"><table>
@@ -116,6 +118,23 @@ function render(r) {
   );
 }
 
+function notableCard(n) {
+  if (!n || (!n.best.length && !n.worst.length)) return "";
+  const table = (list) => `<div class="table-scroll"><table><thead><tr><th>Stock</th><th>Break</th><th class="num">Weekend move</th><th class="num">Gap at the open</th><th class="num">Volume while closed</th></tr></thead><tbody>${list
+    .map(
+      (r) => `<tr><td><a class="sym" href="asset.html?id=${encodeURIComponent(r.asset)}">${esc(r.symbol)}</a><span class="sub">${esc(r.token)}</span></td>
+      <td><a href="index.html?e=${esc(r.break)}">${esc(r.label || r.break)}</a></td>
+      <td class="num ${r.move > 0 ? "up" : r.move < 0 ? "down" : ""}">${pct(r.move)}</td>
+      <td class="num ${r.gap > 0 ? "up" : r.gap < 0 ? "down" : ""}">${pct(r.gap)}</td>
+      <td class="num">${usd(r.weekendVolume, { compact: true })}</td></tr>`,
+    )
+    .join("")}</tbody></table></div>`;
+  return `<div class="grid-2">
+    <section class="card"><h3>Best weekend calls</h3><p class="small muted">Largest share of the gap the Solana price had already covered when US venues reopened.</p>${table(n.best)}${attribution()}</section>
+    <section class="card"><h3>Weekends Solana got wrong</h3><p class="small muted">Weekend moves that left the price further from the next open than the last close was.</p>${table(n.worst)}${attribution()}</section>
+  </div>`;
+}
+
 function authoritiesCard(sol) {
   const list = (sol?.authorities || []).filter((a) => a.total);
   if (!list.length) return "";
@@ -127,10 +146,10 @@ function authoritiesCard(sol) {
   ];
   return `<section class="card">
     <div class="card-head"><h2>When issuers create supply on Solana</h2><span class="small muted">read from Solana</span></div>
-    <p class="small muted">Transactions signed by each issuer's mint authority, by US market session. Weekends and holidays are ${share(hs.closed)} of all hours; the regular session is ${share(hs.open)}.</p>
+    <p class="small muted">Transactions signed by each issuer's mint authorities (the Solana accounts that create new tokens), by US market session. Weekends and holidays are ${share(hs.closed)} of all hours, but only a sliver of these transactions: issuers create supply when they can trade the underlying shares, and leave the weekend price to the pools.</p>
     ${list
       .map(
-        (a) => `<h3>${a.issuers.map(esc).join(", ")} <span class="muted small" style="font-weight:500">${num(a.total)} transactions${a.complete ? "" : " (latest only)"}, ${a.mints} ${a.mints === 1 ? "mint" : "mints"} in this report</span></h3>
+        (a) => `<h3>${a.issuers.map(esc).join(", ")} <span class="muted small" style="font-weight:500">${num(a.total)} transactions by ${a.keys} mint ${a.keys === 1 ? "authority" : "authorities"}${a.complete ? "" : " (latest only)"}${a.unread ? `, ${a.unread} not readable` : ""}</span></h3>
         ${segbar(parts(a), `Share of ${a.issuers.join(", ")} mint-authority transactions by session`)}`,
       )
       .join("")}

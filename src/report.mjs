@@ -160,21 +160,33 @@ export function buildReport(ds) {
     };
   }
 
-  // issuers' mint authorities on Solana: when do they sign transactions?
-  const authorities = (ds.solana?.authorities || []).map((a) => {
-    const counts = { open: 0, weeknight: 0, closed: 0 };
-    for (const t of a.times) counts[sessionGroup(sessionOf(Math.floor(t / H) * H + H / 2))]++;
-    return {
-      authority: a.authority,
-      issuers: a.issuers,
-      mints: a.mints,
-      total: a.times.length,
-      complete: a.complete,
-      from: a.complete ? ds.historyFrom : a.times[0] ?? null,
-      counts,
-      times: a.times,
-    };
-  });
+  // issuers' mint authorities on Solana: when do they sign transactions? Grouped per issuer (xStocks signs every
+  // mint with one key; Backpack uses one key per token).
+  const byIssuer = new Map();
+  for (const a of ds.solana?.authorities || []) {
+    const key = a.issuers.join(", ");
+    const g = byIssuer.get(key) || { issuers: a.issuers, keys: 0, unread: 0, mints: 0, complete: true, times: [], from: ds.historyFrom };
+    g.mints += a.mints;
+    if (a.error || !a.times) g.unread++;
+    else {
+      g.keys++;
+      g.times.push(...a.times);
+      if (!a.complete) {
+        g.complete = false;
+        g.from = Math.max(g.from, a.times[0] ?? g.from);
+      }
+    }
+    byIssuer.set(key, g);
+  }
+  const authorities = [...byIssuer.values()]
+    .filter((g) => g.keys)
+    .map((g) => {
+      g.times.sort((x, y) => x - y);
+      const counts = { open: 0, weeknight: 0, closed: 0 };
+      for (const t of g.times) counts[sessionGroup(sessionOf(Math.floor(t / H) * H + H / 2))]++;
+      return { ...g, total: g.times.length, counts };
+    })
+    .sort((x, y) => y.total - x.total);
   const hourShare = sessionHourShare(ds.historyFrom, now, sessionOf);
 
   // per-break editions, newest first
@@ -215,6 +227,7 @@ export function buildReport(ds) {
           .filter((a) => a.from === null || a.from <= b.closedStart)
           .map((a) => ({
             issuers: a.issuers,
+            keys: a.keys,
             closed: a.times.filter((t) => t >= b.closedStart && t < Math.min(b.callAt, now)).length,
             lastSession: a.times.filter((t) => t >= b.lastClose - 7 * H && t < b.closedStart).length,
             nextSession: b.nextOpen <= now ? a.times.filter((t) => t >= b.nextOpen && t < Math.min(b.nextOpen + 7 * H, now)).length : null,
@@ -236,6 +249,7 @@ export function buildReport(ds) {
       holiday: aggregate(done.filter((r) => editionKind(editions, r.break) !== "weekend")),
     },
     robustness: robustness(done, ["11:00", "12:00", "close", "allVenues"]),
+    notable: notable(done, editions),
     byBreak: editions
       .filter((e) => e.status === "complete")
       .map((e) => ({ id: e.id, label: e.label, kind: e.kind, ...pick(e.agg, ["n", "scored", "hits", "hitRate", "skill", "pricedIn", "medianAbsGap"]) }))
@@ -286,6 +300,33 @@ function venueGap(points, b, now) {
   const c = at(b.lastClose);
   const r = at(b.refAt);
   return c && r ? r / c - 1 : null;
+}
+
+/** The breaks where the weekend price was most right and most wrong, measured against the last close. */
+function notable(rows, editions) {
+  const label = new Map(editions.map((e) => [e.id, e.label]));
+  const pick = (r) => ({
+    break: r.break,
+    label: label.get(r.break),
+    asset: r.asset,
+    symbol: r.symbol,
+    token: r.token,
+    move: r.move,
+    gap: r.gap,
+    weekendVolume: r.weekendVolume,
+  });
+  const scored = rows.filter((r) => r.status === "scored");
+  const best = scored
+    .filter((r) => r.hit)
+    .sort((a, b) => b.errNaive - b.errMove - (a.errNaive - a.errMove))
+    .slice(0, 6)
+    .map(pick);
+  const worst = scored
+    .sort((a, b) => b.errMove - b.errNaive - (a.errMove - a.errNaive))
+    .filter((r) => r.errMove > r.errNaive)
+    .slice(0, 6)
+    .map(pick);
+  return { best, worst };
 }
 
 /** Share of all hours in [from, to) that fall in each session group. */

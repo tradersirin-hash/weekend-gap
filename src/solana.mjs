@@ -86,6 +86,10 @@ async function rpc(url, method, params, attempt = 0) {
   }
   if (!res.ok) throw new Error(`Solana RPC ${method}: HTTP ${res.status}`);
   const body = await res.json();
+  if (body.error && attempt < 4 && /try again|timeout|unavailable/i.test(body.error.message || "")) {
+    await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
+    return rpc(url, method, params, attempt + 1);
+  }
   if (body.error) throw new Error(`Solana RPC ${method}: ${body.error.message}`);
   return body.result;
 }
