@@ -20,7 +20,7 @@ const H = 3600e3;
 export const THRESHOLDS = {
   flatGap: 0.0025, // |gap| below 0.25%: no direction to call
   noMove: 0.0005, // |move| below 0.05%: the weekend price did not move
-  outlierGap: 0.25, // |gap| above 25%: almost surely a corporate action, excluded
+  outlier: 0.25, // |gap| or |weekend move| above 25%: almost surely a corporate action or a pool glitch, excluded
   maxCloseAgeH: 6, // no trade within 6 h before the close: too thin
   maxRefAgeH: 3, // no trade within 3 h before the reference: too thin
   primaryLookbackH: 168, // the main pool is the one with the most volume in the 7 days before the close
@@ -141,7 +141,7 @@ export function measureBreak(pools, b, now, extraRefs = {}) {
   if (b.callAt > now) row.status = "live";
   else if (b.refAt > now) row.status = "pending";
   else if (close.ageH > THRESHOLDS.maxCloseAgeH || ref.ageH > THRESHOLDS.maxRefAgeH) row.status = "thin";
-  else if (Math.abs(row.gap) > THRESHOLDS.outlierGap) row.status = "outlier";
+  else if (Math.abs(row.gap) > THRESHOLDS.outlier || Math.abs(row.move) > THRESHOLDS.outlier) row.status = "outlier";
   else row.status = Math.abs(row.gap) < THRESHOLDS.flatGap ? "flat" : "scored";
 
   if (row.status === "scored" || row.status === "flat") {
@@ -188,6 +188,14 @@ export function robustness(rows, names) {
     out[name] = { n: r.length, skill: naive > 0 ? 1 - err / naive : null };
   }
   return out;
+}
+
+/** Skill of a full re-measurement (its own weekend move and gap) stored on each row under `key`, e.g. another pool. */
+export function robustnessPair(rows, key) {
+  const r = rows.filter((x) => (x.status === "scored" || x.status === "flat") && x[key] && Number.isFinite(x[key].gap) && Number.isFinite(x[key].move));
+  const naive = r.reduce((a, x) => a + Math.abs(x[key].gap), 0);
+  const err = r.reduce((a, x) => a + Math.abs(x[key].gap - x[key].move), 0);
+  return { n: r.length, skill: naive > 0 ? 1 - err / naive : null };
 }
 
 /**

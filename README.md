@@ -12,7 +12,9 @@ Each break becomes an edition with a scorecard. A season page pools every break 
 
 Built for *Long Tail: a Coingecko API Hackathon on Solana* (Analytics, Data & Media track). All code was written during the hackathon, from 3 December 2026.
 
-<!-- screenshots: added after the full-history build -->
+| This weekend | Season | One stock |
+|---|---|---|
+| ![The edition for the weekend of Nov 28–29, 2026](docs/edition.jpg) | ![Season: 78 breaks since July 2025](docs/season.jpg) | ![TSLA: weekends, issuers and Solana price](docs/stock.jpg) |
 
 ## Run it
 
@@ -56,6 +58,7 @@ Coingecko data is the whole report. The build calls these endpoints (the site li
 | `/onchain/networks/solana/tokens/{address}/pools` | The pools each token trades in, with DEX and pair |
 | `/onchain/networks/solana/pools/{pool_address}/ohlcv/hour` | Hourly USD price and volume per pool: every number in the scorecards |
 | `/rwas/{id}/market_chart` | Hourly all-venue tokenized price (every issuer, every chain, CEX and DEX): an independent second reference for the gap at the open (Analyst key) |
+| `/onchain/networks/solana/tokens/{address}/ohlcv/hour` | Hourly price on Coingecko's most liquid pool for each token: every break is re-measured on it, to check the result does not hinge on this report's pool choice (Analyst key) |
 
 With an Analyst key, pool OHLCV history reaches back to the first weekend of tokenized stocks on Solana (July 2025). With a Demo key, six months; the keyless build reads 120 days. Every chart and table on the site carries "Data by Coingecko API".
 
@@ -73,7 +76,7 @@ For every market break and every stock with enough Solana liquidity, on the stoc
 - **weekend call**: price at 8:00 PM ET the evening before the next session, when US overnight venues reopen; between the end of after-hours and this moment no US venue trades the stock;
 - **reference**: price at 10:00 AM ET on the next session, 30 minutes after the open.
 
-Monday gap = reference ÷ last close − 1. Weekend move = weekend call ÷ last close − 1. *Direction called* when both have the same sign (gaps under 0.25% are not scored). *Error removed* = 1 − Σ|gap − move| ÷ Σ|gap|. The full method, thresholds and limits are on the site's Method page and in `src/analysis.mjs`.
+Monday gap = reference ÷ last close − 1. Weekend move = weekend call ÷ last close − 1. *Direction called* when both have the same sign (gaps under 0.25% are not scored). *Error removed* = 1 − Σ|gap − move| ÷ Σ|gap|. A gap or weekend move above 25% is excluded as a likely corporate action or pool glitch, and so is a break with no trade near the close or the reference; excluded rows stay visible and are counted. The full method, thresholds and limits are on the site's Method page and in `src/analysis.mjs`.
 
 ## Project layout
 
@@ -90,6 +93,7 @@ src/report.mjs           editions, season, per-stock files
 site/                    the report (static HTML, CSS and ES modules, no build step)
 site/lib/calendar.js     NYSE sessions, holidays and early closes in US Eastern time
 test/                    node:test suites
+docs/                    README screenshots
 ```
 
 ## Not advice

@@ -34,17 +34,18 @@
 
       <h2>Which pool, which token</h2>
       <p>For each break, a stock is measured on the single Solana pool with the most volume in the seven days before the last close, across all of its issuers' tokens. The same pool gives all four prices, so the score is not distorted by price differences between issuers or pools. Each issuer's token is also measured on its own pools for the issuer comparison.</p>
-      <p>A price at a given time is the close of the last hourly candle that ended by then. A break is not scored when the pool had no trade in the six hours before the close or in the three hours before the reference (marked "too thin"), and gaps above 25% are excluded as likely corporate actions (marked "excluded").</p>
+      <p>A price at a given time is the close of the last hourly candle that ended by then. A break is not scored when the pool had no trade in the six hours before the close or in the three hours before the reference (marked "too thin"), and a gap or weekend move above 25% is excluded as a likely corporate action or pool glitch (marked "excluded"). The excluded rows stay visible in each edition and are counted on the season page.</p>
 
       <h2>Calendar</h2>
       <p>NYSE holidays and early closes for 2025–2027 are built in (<code>site/lib/calendar.js</code> in the repository, with tests). Times are US Eastern and follow daylight saving.</p>
 
       <h2>Solana mint data</h2>
       <p>Many tokenized stocks on Solana are Token-2022 mints with the <b>Scaled UI Amount</b> extension. The issuer raises the multiplier to pass on dividends and splits, and balances shown in wallets scale with it. A multiplier change that takes effect during a break can look like a price gap that is not market news. Weekend Gap reads every mint account from Solana (JSON-RPC <code>getMultipleAccounts</code>), shows the current and any scheduled multiplier, and flags breaks that contain a scheduled change. The chain only stores the current and the next multiplier, so older changes cannot be flagged this way. The large-gap exclusion catches splits.</p>
-      <p><b>Issuer activity.</b> Each issuer creates new tokens with a mint authority, a Solana account that must sign every mint (xStocks uses one such account for all of its tokens). Weekend Gap reads the signatures of every transaction each mint authority signed over the report period (<code>getSignaturesForAddress</code>, failed transactions excluded) and counts them by US market session. Each edition shows the count in the seven hours before the close, while no US venue traded and in the first seven hours after the open. The count covers everything the account signed, which is mostly, but not only, mints.</p>
+      <p><b>Issuer activity.</b> Each issuer creates new tokens with a mint authority, a Solana account that must sign every mint (xStocks uses one such account for all of its tokens, Backpack one per token). Weekend Gap reads the signatures of every transaction each mint authority signed over the report period (<code>getSignaturesForAddress</code>, failed transactions excluded) and counts them by US market session. Each edition shows the count in the seven hours before the close, while no US venue traded and in the first seven hours after the open. The count covers everything the account signed, which is mostly, but not only, mints.</p>
 
       <h2>A second, independent reference</h2>
       <p>With an Analyst key, the build also reads <code>/rwas/{id}/market_chart</code>: Coingecko's hourly tokenized price for the stock across every issuer, every chain and both centralized and decentralized venues. The gap from the last close to 10:00 AM ET is measured again on that series, and the weekend move from the Solana pool is scored against it. This removes any doubt that the score depends on the Solana pool being its own reference. It covers the last 90 days and is shown on the season page.</p>
+      <p>The build also reads <code>/onchain/networks/solana/tokens/{address}/ohlcv/hour</code> (Analyst key), which follows the pool Coingecko considers each token's most liquid. Every break is measured again on that series, weekend move and gap both, so the season page can show whether the result depends on how this report picks its pool.</p>
 
       <h2>Data</h2>
       <p>All market data is from the Coingecko API:</p>
@@ -55,6 +56,7 @@
         <li><code>/onchain/networks/solana/tokens/{address}/pools</code>: the pools each token trades in.</li>
         <li><code>/onchain/networks/solana/pools/{pool_address}/ohlcv/hour</code>: hourly USD prices and volume for each pool. With an Analyst key this reaches back to the first weekend of tokenized stocks on Solana (July 2025); with a Demo key, six months; the keyless build covers 120 days.</li>
         <li><code>/rwas/{id}/market_chart</code>: hourly all-venue tokenized price, for the second reference (Analyst key).</li>
+        <li><code>/onchain/networks/solana/tokens/{address}/ohlcv/hour</code>: hourly price on Coingecko's most liquid pool per token, for the pool-choice check (Analyst key).</li>
       </ul>
       <p>Solana data is read over JSON-RPC: <code>getMultipleAccounts</code> for mint accounts and <code>getSignaturesForAddress</code> for issuer mint authorities.</p>
       <p>The list of calls behind the current build, with counts, is at the bottom of <a href="index.html">This weekend</a>.</p>

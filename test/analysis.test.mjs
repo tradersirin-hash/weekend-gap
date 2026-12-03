@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { series, priceAt, windowStats, measureBreak, aggregate, spreadBySession, primaryAt } from "../src/analysis.mjs";
+import { series, priceAt, windowStats, measureBreak, aggregate, spreadBySession, primaryAt, robustnessPair } from "../src/analysis.mjs";
 import { makeBreak, session } from "../site/lib/calendar.js";
 
 const H = 3600;
@@ -80,4 +80,16 @@ test("spreads are split by session and use only hours where both traded", () => 
   const sp = spreadBySession(a, bb, session);
   assert.equal(sp.closed.medianAbsBps, 100);
   assert.equal(sp.open.medianAbsBps, 10);
+});
+
+test("robustnessPair scores a full re-measurement and skips rows without one", () => {
+  const rows = [
+    { status: "scored", cgPool: { move: 0.01, gap: 0.02 } },
+    { status: "flat", cgPool: { move: 0, gap: 0.001 } },
+    { status: "scored" },
+    { status: "thin", cgPool: { move: 0.5, gap: -0.5 } },
+  ];
+  const r = robustnessPair(rows, "cgPool");
+  assert.equal(r.n, 2);
+  assert.ok(Math.abs(r.skill - (1 - 0.011 / 0.021)) < 1e-12);
 });

@@ -183,13 +183,15 @@ function fmtPct(v) {
 /**
  * @param {{value:number,label:string,tip:string}[]} items  in display order
  */
-export function columns(container, items, { ariaLabel, height = 230, fmt = fmtPct } = {}) {
+// floor: values below it are drawn down to the floor and labelled with their real value, so one extreme bar does
+// not flatten the rest.
+export function columns(container, items, { ariaLabel, height = 230, fmt = fmtPct, floor = -Infinity } = {}) {
   responsive(container, (W) => {
     const H = height;
     const m = { l: 48, r: 8, t: 12, b: 30 };
     const iw = W - m.l - m.r;
     const ih = H - m.t - m.b;
-    const vals = items.map((d) => d.value).filter(Number.isFinite);
+    const vals = items.map((d) => d.value).filter(Number.isFinite).map((v) => Math.max(v, floor));
     const tk = ticks(Math.min(0, ...vals), Math.max(0, ...vals, 0.01), 4);
     const lo = Math.min(tk[0], ...vals, 0);
     const hi = Math.max(tk[tk.length - 1], ...vals, 0);
@@ -208,8 +210,12 @@ export function columns(container, items, { ariaLabel, height = 230, fmt = fmtPc
       if (!Number.isFinite(d.value)) return;
       const x = m.l + i * band + (band - bw) / 2;
       const y0 = sy(0);
-      const y1 = sy(d.value);
+      const y1 = sy(Math.max(d.value, floor));
       el("path", { d: colPath(x, y0, y1, bw, 4), fill: d.value >= 0 ? "var(--pos)" : "var(--neg)" }, svg);
+      if (d.value < floor) {
+        const t = el("text", { x: x + bw + 4, y: y1 - 2, "text-anchor": "start" }, svg);
+        t.textContent = fmt(d.value);
+      }
       targets.push({ x0: m.l + i * band, x1: m.l + (i + 1) * band, html: d.tip, cx: x + bw / 2, cy: y1 });
     });
     el("line", { class: "axis", x1: m.l, x2: m.l + iw, y1: sy(0), y2: sy(0) }, svg);

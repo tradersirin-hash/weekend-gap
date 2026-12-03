@@ -44,6 +44,7 @@ const dataset = {
     PoolA: candles("2026-11-01T00:00:00Z", "2026-12-01T20:00:00Z", 1),
     PoolB: candles("2026-11-01T00:00:00Z", "2026-12-01T20:00:00Z", 1.001),
   },
+  tokenSeries: { MintA: candles("2026-11-01T00:00:00Z", "2026-12-01T20:00:00Z", 1.002) },
   solana: {
     slot: 1,
     readAt: fetchedAt,
@@ -75,5 +76,8 @@ test("buildReport produces editions, season and per-stock files", () => {
   assert.equal(report.season.agg.hits, report.season.agg.scored);
   assert.ok(Math.abs(report.season.agg.skill - 0.5) < 1e-6); // 1 - |2% - 1%| / 2%
   assert.ok(Math.abs(report.season.agg.pricedIn - 0.5) < 1e-6);
+  // the same breaks re-measured on the token OHLCV series
+  assert.equal(report.season.robustness.cgPool.n, report.season.agg.n);
+  assert.ok(Math.abs(report.season.robustness.cgPool.skill - 0.5) < 1e-6);
   assert.equal(report.solana.authorities[0].counts.open, 2);
 });

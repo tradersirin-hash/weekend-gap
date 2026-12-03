@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import { loadEnv } from "../src/env.mjs";
 import { CoingeckoClient } from "../src/coingecko.mjs";
 import { buildUniverse } from "../src/universe.mjs";
-import { poolCandles } from "../src/candles.mjs";
+import { poolCandles, tokenCandles } from "../src/candles.mjs";
 import { readMints, signerActivity } from "../src/solana.mjs";
 import { buildReport } from "../src/report.mjs";
 
@@ -104,6 +104,24 @@ async function fetchDataset() {
     cg.count("/rwas/{id}/market_chart", "skipped");
   }
 
+  // Analyst plan: token OHLCV, which follows Coingecko's own choice of the token's most liquid pool. The report
+  // re-measures every break on it, to show the result does not hinge on how this report picks its pool.
+  const tokenSeries = {};
+  if (cg.analyst) {
+    log("   Token OHLCV per Solana token (/onchain/networks/solana/tokens/{address}/ohlcv/hour)");
+    for (const t of tokens) {
+      try {
+        const c = await tokenCandles(cg, t.mint, { fromMs: historyFrom });
+        if (c.length) tokenSeries[t.mint] = c;
+      } catch (err) {
+        log(`  no token OHLCV for ${t.symbol}: ${err.message}`);
+      }
+    }
+    log(`  ${Object.keys(tokenSeries).length}/${tokens.length} tokens`);
+  } else {
+    cg.count("/onchain/networks/{network}/tokens/{token_address}/ohlcv/{timeframe}", "skipped");
+  }
+
   const live = cg.callLog().reduce((t, c) => t + c.live, 0);
   log(`  ${live} live Coingecko API calls in this build (the rest came from cache/)`);
 
@@ -118,6 +136,7 @@ async function fetchDataset() {
     universe,
     candles,
     rwaCharts,
+    tokenSeries,
     solana,
     calls: cg.callLog(),
   };

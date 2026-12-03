@@ -1,6 +1,6 @@
 // Turns the fetched dataset into the JSON files the site reads (site/data).
 import { breaksBetween, session, etParts, etTime, addDays, closeMinutes } from "../site/lib/calendar.js";
-import { series, measureBreak, aggregate, robustness, spreadBySession, sessionGroup, primaryAt, round } from "./analysis.mjs";
+import { series, measureBreak, aggregate, robustness, robustnessPair, spreadBySession, sessionGroup, primaryAt, round } from "./analysis.mjs";
 
 const DAY = 86400e3;
 const H = 3600e3;
@@ -17,6 +17,9 @@ export function buildReport(ds) {
 
   const S = {};
   for (const [addr, c] of Object.entries(ds.candles)) S[addr] = series(c);
+  // token OHLCV (Analyst): Coingecko's most liquid pool per token, an independent pool choice
+  const T = {};
+  for (const [mint, c] of Object.entries(ds.tokenSeries || {})) T[mint] = series(c);
   const mints = ds.solana?.mints || {};
 
   // breaks with at least a week of history before the close, up to the one in progress
@@ -49,6 +52,10 @@ export function buildReport(ds) {
       const allVenues = venueGap(ds.rwaCharts?.[asset.id], b, now);
       if (allVenues !== null) row.alt.allVenues = allVenues;
       const tok = tokenOfPool.get(row.pool);
+      if (T[tok.mint]?.n) {
+        const cg = measureBreak([{ key: `token:${tok.mint}`, s: T[tok.mint] }], b, now);
+        if (cg.status === "scored" || cg.status === "flat") row.cgPool = { move: cg.move, gap: cg.gap };
+      }
       const flags = [];
       const sc = mints[tok.mint]?.scaledUiAmount;
       if (sc?.newMultiplierEffective && sc.newMultiplierEffective > b.lastClose && sc.newMultiplierEffective <= b.refAt && sc.newMultiplier !== sc.multiplier) {
@@ -248,7 +255,15 @@ export function buildReport(ds) {
       weekend: aggregate(done.filter((r) => editionKind(editions, r.break) === "weekend")),
       holiday: aggregate(done.filter((r) => editionKind(editions, r.break) !== "weekend")),
     },
-    robustness: robustness(done, ["11:00", "12:00", "close", "allVenues"]),
+    robustness: {
+      ...robustness(done, ["11:00", "12:00", "close", "allVenues"]),
+      cgPool: robustnessPair(done, "cgPool"),
+      liquid: pick(aggregate(done.filter((r) => r.lookbackVolume >= 50000)), ["n", "skill"]),
+    },
+    excluded: {
+      thin: allRows.filter((r) => r.status === "thin").length,
+      outlier: allRows.filter((r) => r.status === "outlier").length,
+    },
     notable: notable(done, editions),
     byBreak: editions
       .filter((e) => e.status === "complete")
@@ -392,6 +407,7 @@ function tidy(row) {
   for (const [k, v] of Object.entries(row)) {
     if (typeof v === "number") out[k] = /Px$|^weekend(High|Low)$/.test(k) ? round(v, 6) : round(v, 6);
     else if (k === "alt") out[k] = Object.fromEntries(Object.entries(v).map(([a, x]) => [a, round(x, 6)]));
+    else if (k === "cgPool") out[k] = { move: round(v.move, 6), gap: round(v.gap, 6) };
     else out[k] = v;
   }
   return out;
