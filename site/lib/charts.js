@@ -82,7 +82,7 @@ function svgRoot(container, w, h, label) {
  * @param {HTMLElement} container
  * @param {{x:number,y:number,label:string,tip:string}[]} pts   fractions
  */
-export function scatter(container, pts, { xTitle, yTitle, ariaLabel, labelTop = 3 } = {}) {
+export function scatter(container, pts, { xTitle, yTitle, ariaLabel, labelTop = 3, diagLabel = "Weekend price = reopening price" } = {}) {
   responsive(container, (W) => {
     const H = Math.round(Math.min(460, Math.max(300, W * 0.68)));
     const m = { l: 52, r: 16, t: 14, b: 46 };
@@ -99,9 +99,9 @@ export function scatter(container, pts, { xTitle, yTitle, ariaLabel, labelTop = 
     // same-direction quadrants
     el("rect", { x: sx(0), y: sy(hi), width: sx(hi) - sx(0), height: sy(0) - sy(hi), fill: "var(--surface-2)" }, svg);
     el("rect", { x: sx(lo), y: sy(0), width: sx(0) - sx(lo), height: sy(lo) - sy(0), fill: "var(--surface-2)" }, svg);
-    const q = el("text", { x: sx(hi) - 6, y: sy(hi) + 16, "text-anchor": "end" }, svg);
+    const q = el("text", { x: sx(0) + 6, y: sy(hi) + 16 }, svg);
     q.textContent = "Same direction";
-    const q2 = el("text", { x: sx(lo) + 6, y: sy(lo) - 8 }, svg);
+    const q2 = el("text", { x: sx(0) - 6, y: sy(lo) - 8, "text-anchor": "end" }, svg);
     q2.textContent = "Same direction";
 
     const g = el("g", { class: "grid" }, svg);
@@ -121,7 +121,7 @@ export function scatter(container, pts, { xTitle, yTitle, ariaLabel, labelTop = 
     // perfect-call diagonal
     el("line", { x1: sx(lo), y1: sy(lo), x2: sx(hi), y2: sy(hi), stroke: "var(--axis)", "stroke-width": 1 }, svg);
     const dl = el("text", { x: sx(hi * 0.92), y: sy(hi * 0.92) - 6, "text-anchor": "end" }, svg);
-    dl.textContent = "Weekend price = Monday price";
+    dl.textContent = diagLabel;
 
     const xt = el("text", { x: m.l + iw / 2, y: H - 6, "text-anchor": "middle", class: "lbl" }, svg);
     xt.textContent = xTitle;

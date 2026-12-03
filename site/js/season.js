@@ -24,7 +24,7 @@ function render(r) {
   app.innerHTML = `
     <h1>The season so far</h1>
     <p class="lede">${s.breaks} market breaks (${span}), ${num(a.n)} stock-weekends measured. ${a.scored ? `The Solana price set while Wall Street was closed pointed the right way <b>${share(a.hitRate)}</b> of the time and removed <b>${share(Math.max(0, a.skill))}</b> of the error of assuming Monday opens at the last close.` : ""}</p>
-    ${r.analyst ? "" : `<p class="small muted">This build used public keyless access, which reaches back six months. With an Analyst key the same build reaches back to the first weekend of tokenized stocks on Solana (July 2025).</p>`}
+    ${r.analyst ? "" : `<p class="small muted">This build used ${r.mode === "demo" ? "a Demo key, which reaches back six months" : "public keyless access, which covers the 25 most traded tokens over 120 days"}. With an Analyst key the same build covers every liquid token back to the first weekend of tokenized stocks on Solana (July 2025).</p>`}
     <div class="hero">
       <div class="hero-fig"><div class="label">Direction called</div><div class="value">${share(a.hitRate)}</div><div class="label">${num(a.hits)} of ${num(a.scored)} stock-weekends with a gap of 0.25% or more</div></div>
       <div class="tiles">

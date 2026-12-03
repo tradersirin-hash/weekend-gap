@@ -116,6 +116,7 @@ function render(report, e, liveEdition) {
       {
         xTitle: `Solana move by ${etTimeShort(t.callAt)}`,
         yTitle: `${D(e)} gap at 10:00 AM ET`,
+        diagLabel: `Weekend price = ${D(e)} price`,
         ariaLabel: `Scatter of weekend move against ${D(e)} gap for ${measured.length} stocks`,
       },
     );
@@ -204,7 +205,7 @@ function table(e, rows) {
 function errCell(r) {
   if (!Number.isFinite(r.errMove)) return "–";
   const better = r.errMove < r.errNaive;
-  return `${pct(r.errMove).replace(/^[+−]/, "")}<span class="sub">${better ? "below" : "above"} ${pct(r.errNaive).replace(/^[+−]/, "")} from last close</span>`;
+  return `${pct(r.errMove).replace(/^[+−]/, "")}<span class="sub">${better ? "better than" : "worse than"} ${pct(r.errNaive).replace(/^[+−]/, "")} for the last close</span>`;
 }
 
 function issuerSection(e) {

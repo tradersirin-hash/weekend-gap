@@ -52,7 +52,7 @@ function render(a, d) {
     <section class="card">
       <div class="card-head"><h2>Every break</h2><span class="small muted">newest first</span></div>
       <div class="table-scroll"><table>
-        <thead><tr><th>Break</th><th>Token</th><th class="num">Last close</th><th class="num">Weekend move</th><th class="num">Gap</th><th>Called?</th><th class="num">Volume while closed</th></tr></thead>
+        <thead><tr><th>Reopened</th><th>Token</th><th class="num">Last close</th><th class="num">Weekend move</th><th class="num">Gap</th><th>Called?</th><th class="num">Volume while closed</th></tr></thead>
         <tbody>${rows
           .map(
             (r) => `<tr><td><a href="index.html?e=${esc(r.break)}">${day(r.break)}</a>${r.flags?.includes("multiplier-change") ? `<span class="sub">Token multiplier changed during this break</span>` : ""}</td>
@@ -88,6 +88,13 @@ function render(a, d) {
       <h2>On Solana</h2>
       ${a.tokens.map(tokenFacts).join("")}
       ${attribution("pools from /onchain/networks/solana/tokens/{address}/pools · mint accounts read from Solana")}
+    </section>
+
+    <section class="card">
+      <h3>Embed this card</h3>
+      <p class="small muted">A live card with ${esc(a.symbol)}'s latest weekend move and season record, for a blog or a dashboard:</p>
+      <pre class="note mono small" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(`<iframe src="${new URL(`embed.html?id=${encodeURIComponent(a.id)}`, location.href).href}" width="520" height="330" style="border:0" title="Weekend Gap: ${a.symbol}"></iframe>`)}</pre>
+      <p class="small"><a href="embed.html?id=${encodeURIComponent(a.id)}" target="_blank" rel="noopener">Preview the card</a></p>
     </section>`;
 
   const bands = closedBands(d.chart);

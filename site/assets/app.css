@@ -150,7 +150,7 @@ th, td { padding: 9px 8px; border-bottom: 1px solid var(--grid); text-align: lef
 th { font-weight: 600; color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
 tbody tr:hover { background: var(--surface-2); }
 td .sym { font-weight: 650; }
-td .sub { display: block; color: var(--text-muted); font-size: 12.5px; }
+td .sub, .kv .sub { display: block; color: var(--text-muted); font-size: 12.5px; }
 .up { color: var(--good); }
 .down { color: var(--bad); }
 .verdict { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
