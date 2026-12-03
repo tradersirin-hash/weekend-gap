@@ -1,0 +1,16 @@
+{
+  "name": "weekend-gap",
+  "version": "0.1.0",
+  "description": "A weekly report on how Solana prices US stocks while Wall Street is closed, and whether the weekend price called Monday's open. Data by Coingecko API.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}

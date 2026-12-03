@@ -1,0 +1,17 @@
+# secrets
+.env
+.env.*
+!env.example
+
+# raw API responses (rebuilt by `npm run data`)
+cache/
+
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# founder-only notes (local)
+FOUNDER_STEPS.md
+SUBMISSION_FACTS.md
+DEMO.md
