@@ -2,6 +2,8 @@
 
 **When Wall Street closes, Solana keeps pricing US stocks. Did it get Monday right?**
 
+**Live report: https://tradersirin-hash.github.io/weekend-gap/**, rebuilt by GitHub Actions every two hours over the weekend, on Monday morning for the scorecard and after each US close.
+
 Weekend Gap is a weekly research report on tokenized US stocks and ETFs on Solana. Every weekend and holiday, it measures:
 
 - how far each stock's Solana price moved while no US venue traded the stock;
@@ -21,7 +23,7 @@ Built for *Long Tail: a Coingecko API Hackathon on Solana* (Analytics, Data & Me
 Requirements: Node.js 20 or newer. No npm packages are needed.
 
 ```bash
-git clone <this repository>
+git clone https://github.com/tradersirin-hash/weekend-gap
 cd weekend-gap
 cp env.example .env        # Windows PowerShell: Copy-Item env.example .env
 ```
@@ -41,9 +43,9 @@ npm run serve    # open http://localhost:5173
 npm test         # calendar and measurement tests
 ```
 
-The repository already includes a built `site/data`, so `npm run serve` works straight after cloning. `npm run data -- --offline` rebuilds the report from the last fetched dataset without any network calls. API responses are cached in `cache/`, so a weekly rebuild only fetches what is new.
+The repository already includes a built `site/data`, so `npm run serve` works straight after cloning. API responses are cached in `cache/`, so a weekly rebuild only fetches what is new, and after one `npm run data`, `npm run data -- --offline` rebuilds the report from that fetched dataset without any network calls.
 
-The site is plain static files in `site/` and can be hosted anywhere (GitHub Pages, Netlify, Vercel). The browser never sees an API key: the key is only used by `npm run data`.
+The site is plain static files in `site/` and can be hosted anywhere (GitHub Pages, Netlify, Vercel). The browser never sees an API key: the key is only used by `npm run data`. The live report is built by `.github/workflows/report.yml`, which runs the tests, then `npm run data` with the key stored as the repository secret `COINGECKO_API_KEY`, and publishes `site/` to GitHub Pages only if the build succeeds.
 
 ## How Coingecko API is used
 
@@ -94,6 +96,7 @@ site/                    the report (static HTML, CSS and ES modules, no build s
 site/lib/calendar.js     NYSE sessions, holidays and early closes in US Eastern time
 test/                    node:test suites
 docs/                    README screenshots
+.github/workflows/       scheduled rebuild and GitHub Pages deploy
 ```
 
 ## Not advice

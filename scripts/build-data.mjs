@@ -25,7 +25,11 @@ const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.co
 
 let dataset;
 if (offline || refreshSolana) {
-  if (!existsSync(DATASET)) throw new Error(`${DATASET} not found: run "npm run data" once with network access`);
+  if (!existsSync(DATASET)) {
+    console.error(`No fetched dataset yet (${DATASET}). Run "npm run data" once with network access; --offline then rebuilds from it.`);
+    console.error("site/data is unchanged: the built report in the repository still works with \"npm run serve\".");
+    process.exit(1);
+  }
   dataset = JSON.parse(readFileSync(DATASET, "utf8"));
   log(`Using the dataset fetched at ${new Date(dataset.fetchedAt).toISOString()}`);
   if (refreshSolana) {
