@@ -69,22 +69,22 @@ function render(r) {
       <section class="card">
         <h3>Does the result hinge on our choices?</h3>
         <p class="small muted">The main score uses the price at 10:00 AM ET on the pool this report picks. The same breaks, scored other ways:</p>
-        <table><thead><tr><th>Scored against</th><th class="num">Stock-weekends</th><th class="num">Error removed</th></tr></thead><tbody>
+        <div class="table-scroll"><table><thead><tr><th>Scored against</th><th class="num">Stock-weekends</th><th class="num">Error removed</th></tr></thead><tbody>
           <tr><td>10:00 AM ET (main)</td><td class="num">${num(a.n)}</td><td class="num">${share(a.skill)}</td></tr>
           ${[["11:00", "11:00 AM ET"], ["12:00", "Noon ET"], ["close", "Monday close"], ["allVenues", "All venues, 10:00 AM ET*"], ["cgPool", "Coingecko's pool choice†"], ["liquid", "Only pools with $50K+ volume in the week before"]]
             .filter(([k]) => s.robustness[k]?.n)
             .map(([k, l]) => `<tr><td>${l}</td><td class="num">${num(s.robustness[k]?.n)}</td><td class="num">${share(s.robustness[k]?.skill)}</td></tr>`)
             .join("")}
-        </tbody></table>
+        </tbody></table></div>
         <p class="small muted">Later references also include news from the trading day itself, so some decline is expected.${s.robustness.allVenues?.n ? " *The gap measured on Coingecko's all-venue tokenized price (every issuer, every chain, CEX and DEX), independent of the Solana pool; last 90 days." : ""}${s.robustness.cgPool?.n ? " †Weekend move and gap both re-measured on the pool Coingecko's token OHLCV endpoint follows for each token (its most liquid pool), instead of the pool picked here." : ""}${s.excluded ? ` Not scored: ${num(s.excluded.thin)} stock-weekends with too little trading around the close or the reference, and ${num(s.excluded.outlier)} with a gap or weekend move above 25% (likely corporate actions or pool glitches).` : ""}</p>
       </section>
       <section class="card">
         <h3>Weekends vs holidays</h3>
-        <table><thead><tr><th>Break</th><th class="num">Stock-weekends</th><th class="num">Called</th><th class="num">Error removed</th><th class="num">Median gap</th></tr></thead><tbody>
+        <div class="table-scroll"><table><thead><tr><th>Break</th><th class="num">Stock-weekends</th><th class="num">Called</th><th class="num">Error removed</th><th class="num">Median gap</th></tr></thead><tbody>
           ${[["Plain weekends", s.byKind.weekend], ["Holidays and long weekends", s.byKind.holiday]]
             .map(([l, k]) => `<tr><td>${l}</td><td class="num">${num(k.n)}</td><td class="num">${share(k.hitRate)}</td><td class="num">${share(k.skill)}</td><td class="num">${pct(k.medianAbsGap).replace(/^[+−]/, "")}</td></tr>`)
             .join("")}
-        </tbody></table>
+        </tbody></table></div>
         ${attribution()}
       </section>
     </div>
