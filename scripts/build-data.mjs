@@ -16,6 +16,7 @@ const DAY = 86400e3;
 // xStocks went live on Solana on 30 June 2025; Analyst history reaches back past it.
 const ANALYST_HISTORY_FROM = Date.parse("2025-06-27T00:00:00Z");
 const DATASET = "cache/dataset.json";
+const UNIVERSE = "cache/universe.json"; // the last build's stocks, tokens and pools, read back by the next build
 
 loadEnv();
 const offline = process.argv.includes("--offline");
@@ -77,7 +78,11 @@ async function fetchDataset() {
   }
 
   log("1/3 Universe: issuers, Solana tokens, liquidity, pools");
-  const universe = await buildUniverse(cg, { log, ...(keyless ? { maxTokens: 25, maxPools: 2 } : {}) });
+  const previous = previousUniverse();
+  if (previous.length) log(`  the last build covered ${previous.length} stocks and ETFs; they stay in on looser bars`);
+  const universe = await buildUniverse(cg, { log, previous, ...(keyless ? { maxTokens: 25, maxPools: 2 } : {}) });
+  mkdirSync("cache", { recursive: true });
+  writeFileSync(UNIVERSE, JSON.stringify(universe));
   const tokens = universe.flatMap((a) => a.tokens);
   const pools = tokens.flatMap((t) => t.pools.map((p) => ({ ...p, mint: t.mint, symbol: t.symbol })));
   log(`  ${universe.length} stocks and ETFs, ${tokens.length} Solana tokens, ${pools.length} pools`);
@@ -144,6 +149,20 @@ async function fetchDataset() {
     solana,
     calls: cg.callLog(),
   };
+}
+
+// The universe of the last build: cache/universe.json, or the one inside an older cache/dataset.json.
+function previousUniverse() {
+  for (const [file, pick] of [[UNIVERSE, (d) => d], [DATASET, (d) => d.universe]]) {
+    try {
+      if (!existsSync(file)) continue;
+      const u = pick(JSON.parse(readFileSync(file, "utf8")));
+      if (Array.isArray(u)) return u;
+    } catch {
+      // unreadable: try the next source
+    }
+  }
+  return [];
 }
 
 async function readSolana(universe, historyFrom) {

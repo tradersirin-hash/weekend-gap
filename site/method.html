@@ -33,7 +33,7 @@
       </ul>
 
       <h2>Which pool, which token</h2>
-      <p>For each break, a stock is measured on the single Solana pool with the most volume in the seven days before the last close, across all of its issuers' tokens. The same pool gives all four prices, so the score is not distorted by price differences between issuers or pools. Each issuer's token is also measured on its own pools for the issuer comparison.</p>
+      <p>For each break, a stock is measured on the single Solana pool with the most volume in the seven days before the last close, across all of its issuers' tokens and the pools the report follows for them. The same pool gives all four prices, so the score is not distorted by price differences between issuers or pools. Each issuer's token is also measured on its own pools for the issuer comparison.</p>
       <p>A price at a given time is the close of the last hourly candle that ended by then. A break is not scored when the pool had no trade in the six hours before the close or in the three hours before the reference (marked "too thin"), and a gap or weekend move above 25% is excluded as a likely corporate action or pool glitch (marked "excluded"). The excluded rows stay visible in each edition and are counted on the season page.</p>
 
       <h2>Calendar</h2>
@@ -66,7 +66,7 @@
         <li>The reference is the token's own price thirty minutes after the open, not the official opening auction price of the stock, which the Coingecko API does not carry. Arbitrage keeps the token close to the stock during the session; the season page shows the scores against later references on the same day.</li>
         <li>Hourly candles: the price at a time is the last trade in the hour before it. A thin pool may not trade right at the close or the reference.</li>
         <li>Prices are in USD as computed for each pool. For pools paired with SOL, that includes SOL's own USD price.</li>
-        <li>The universe is the stocks and ETFs whose Solana tokens have at least $20,000 of daily volume and $50,000 of liquidity at build time, so it can change from week to week. A build without a key keeps only the 25 most traded tokens.</li>
+        <li>A token joins the report when it has at least $20,000 of daily volume and $50,000 of liquidity on Solana at build time. Once in, it stays while it keeps a quarter of that volume and half that liquidity, so a quiet day does not drop a stock and rewrite its past breaks. The pools followed per token are the three largest by liquidity, plus pools followed before that are still listed with at least $10,000. A build without a key keeps only the 25 most traded tokens.</li>
       </ul>
 
       <h2>Not advice</h2>

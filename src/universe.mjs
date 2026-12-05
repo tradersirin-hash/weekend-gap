@@ -6,6 +6,9 @@
 //   3. /rwas/markets?symbols=…: the stock or ETF each liquid token tracks, with its tokenized market data
 //      (with an Analyst key, /rwas/{id}?tokens=true confirms the Solana mint belongs to that RWA)
 //   4. /onchain/networks/solana/tokens/{address}/pools: the pools each one trades in
+//
+// Tokens and pools followed by the previous build stay in on looser bars, so a quiet day does not drop a stock or a
+// pool and rewrite its past breaks; new ones join as they qualify.
 const DAY = 86400e3;
 
 // Issuers with tokenized US stocks on Solana. Used without a key, where every call counts.
@@ -16,7 +19,12 @@ const PRE_IPO_ISSUERS = new Set(["prestocks-ecosystem", "republic-tokenized-pre-
 
 const STABLE_QUOTES = new Set(["USDC", "USDT", "PYUSD", "USDG", "USD1", "USDS", "FDUSD", "AUSD"]);
 
-export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000, maxTokens = 45, maxPools = 3, log = console.log } = {}) {
+export const KEEP = { volume: 1 / 4, reserve: 1 / 2, poolReserve: 10000 };
+
+export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000, maxTokens = 100, maxPools = 3, previous = [], log = console.log } = {}) {
+  // mint -> pool addresses the previous build followed
+  const before = new Map(previous.flatMap((a) => (a.tokens || []).map((t) => [t.mint, (t.pools || []).map((p) => p.address)])));
+
   // 1. issuers and their Solana tokens
   let issuerIds = SOLANA_ISSUERS;
   if (cg.mode !== "keyless") {
@@ -63,12 +71,16 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
       });
     }
   }
+  const qualifies = (c) => c.volume24h >= minVolume && c.reserve >= minReserve;
+  const stays = (c) => before.has(c.mint) && c.volume24h >= minVolume * KEEP.volume && c.reserve >= minReserve * KEEP.reserve;
   const liquid = candidates
     .map((c) => ({ ...c, ...(market.get(c.mint) || { volume24h: 0, reserve: 0 }) }))
-    .filter((c) => c.volume24h >= minVolume && c.reserve >= minReserve)
-    .sort((a, b) => b.volume24h - a.volume24h)
+    .filter((c) => qualifies(c) || stays(c))
+    // previous members first, so the cap never pushes out a token that was already covered
+    .sort((a, b) => Number(before.has(b.mint)) - Number(before.has(a.mint)) || b.volume24h - a.volume24h)
     .slice(0, maxTokens);
-  log(`  ${liquid.length} liquid on Solana (24h volume ≥ $${minVolume.toLocaleString("en-US")}, liquidity ≥ $${minReserve.toLocaleString("en-US")})`);
+  const kept = liquid.filter((c) => !qualifies(c)).length;
+  log(`  ${liquid.length} liquid on Solana (24h volume ≥ $${minVolume.toLocaleString("en-US")}, liquidity ≥ $${minReserve.toLocaleString("en-US")}${kept ? `; ${kept} below that kept from the last build` : ""})`);
 
   // 3. the stock or ETF each token tracks
   const symbols = [...new Set(liquid.flatMap(guessesOf))].sort();
@@ -130,7 +142,7 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
         ttl: DAY,
       });
       const included = new Map((d?.included || []).map((x) => [x.id, x]));
-      tok.pools = (d?.data || [])
+      const listed = (d?.data || [])
         .map((p) => {
           const a = p.attributes;
           const baseId = p.relationships.base_token.data.id;
@@ -149,9 +161,12 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
             createdAt: a.pool_created_at ? Date.parse(a.pool_created_at) : null,
           };
         })
-        .filter((p) => p.reserve >= 20000)
-        .sort((a, b) => b.reserve - a.reserve)
-        .slice(0, maxPools);
+        .sort((a, b) => b.reserve - a.reserve);
+      // the largest pools now, plus the pools followed before while they are still listed with some liquidity
+      const top = listed.filter((p) => p.reserve >= 20000).slice(0, maxPools);
+      const prev = new Set(before.get(tok.mint) || []);
+      const keptPools = listed.filter((p) => prev.has(p.address) && p.reserve >= KEEP.poolReserve && !top.includes(p));
+      tok.pools = [...top, ...keptPools].slice(0, maxPools * 2);
     }
     asset.tokens = asset.tokens.filter((t) => t.pools.length);
   }
