@@ -25,7 +25,7 @@ Requirements: Node.js 20 or newer. No npm packages are needed.
 ```bash
 git clone https://github.com/tradersirin-hash/weekend-gap
 cd weekend-gap
-cp env.example .env        # Windows PowerShell: Copy-Item env.example .env
+cp .env.example .env       # Windows PowerShell: Copy-Item .env.example .env
 ```
 
 Put your Coingecko API key in `.env` (`COINGECKO_API_KEY=…`, and `COINGECKO_PLAN=pro` for an Analyst or other paid key, `demo` for a free Demo key). `npm run key` checks it without printing it: plan, rate limit, monthly call credits left, and whether the Analyst-only endpoints answer. If the key is rejected or has expired, `npm run data` stops before fetching anything, so the last good build stays in place.
