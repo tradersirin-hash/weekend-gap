@@ -2,7 +2,7 @@
 
 **When Wall Street closes, Solana keeps pricing US stocks. Did it get Monday right?**
 
-**Live report: https://tradersirin-hash.github.io/weekend-gap/**, rebuilt by a scheduled GitHub Actions workflow: through the weekend, on Monday after the open for the scorecard, and after US closes. · **Demo video (2:20):** https://x.com/TraderSirin/status/2130384550962557423
+**Live report: https://tradersirin-hash.github.io/weekend-gap/**, rebuilt by a scheduled GitHub Actions workflow: through the weekend, on Monday after the open for the scorecard, and after US closes. · **Demo video (2:20):** https://youtu.be/JfGK1bIq19I (also on X: https://x.com/TraderSirin/status/2130384550962557423)
 
 **What is new here.** The Builder Kit's tokenized-stocks recipe shows how much one token moves while the US market is closed. Weekend Gap checks whether that move was *right*: for every weekend and holiday since July 2025 and every liquid tokenized stock, it scores the Solana price against the gap the stock actually opened with, cross-checks the score on independent prices, and reads the issuers' mint activity and Scaled UI multipliers from Solana. [Details below](#compared-with-the-builder-kit-recipe).
 
