@@ -11,6 +11,7 @@ import { buildUniverse } from "../src/universe.mjs";
 import { poolCandles, tokenCandles } from "../src/candles.mjs";
 import { readMints, signerActivity } from "../src/solana.mjs";
 import { buildReport } from "../src/report.mjs";
+import { pageMeta, applyMeta, SITE_URL } from "../src/pagemeta.mjs";
 
 const DAY = 86400e3;
 // xStocks went live on Solana on 30 June 2025; Analyst history reaches back past it.
@@ -50,6 +51,18 @@ for (const [file, data] of Object.entries(out)) {
   writeFileSync(`site/data/${file}`, JSON.stringify(data));
 }
 log(`Wrote ${Object.keys(out).length} files to site/data`);
+
+// Put the newest finding into each page's link-preview tags and lead, so a shared link shows it.
+// A failure here leaves the previous tags in place and does not stop the build.
+try {
+  for (const [file, meta] of Object.entries(pageMeta(out, process.env.SITE_URL || SITE_URL))) {
+    const path = `site/${file}`;
+    writeFileSync(path, applyMeta(readFileSync(path, "utf8"), meta));
+  }
+  log("Updated the link-preview tags in site/*.html");
+} catch (err) {
+  log(`Could not update the link-preview tags: ${err.message}`);
+}
 
 async function fetchDataset() {
   const cg = new CoingeckoClient({
