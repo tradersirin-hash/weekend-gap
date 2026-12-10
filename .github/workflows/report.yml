@@ -5,8 +5,10 @@ name: Build and publish the report
 
 on:
   schedule:
+    # GitHub starts scheduled runs late or skips them when it is busy (on Dec 6 three of twelve weekend slots ran,
+    # and none of the Monday slots on Dec 7), so the Monday scorecard gets several chances.
     - cron: "20 */2 * * 6,0" # every two hours over the weekend (UTC): the live view
-    - cron: "20 14,15,16 * * 1" # Monday around 10:00 AM ET: the scorecard
+    - cron: "35 15-21 * * 1" # Monday from 15:35 UTC, after the 10:00 AM ET reference (15:00 UTC in winter): the scorecard
     - cron: "20 22 * * 1-5" # after each US close: holidays and pending editions
   workflow_dispatch:
 
