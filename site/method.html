@@ -3,8 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- page-meta: written by npm run data -->
   <title>Weekend Gap · Method</title>
-  <meta name="description" content="How Weekend Gap measures whether the Solana price of a tokenized stock called Monday's open. Data by Coingecko API." />
+  <meta name="description" content="How Weekend Gap measures whether the Solana price of a tokenized stock called Monday&#39;s open, and what it adds to the Builder Kit&#39;s closed-market view. Data by Coingecko API." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Weekend Gap" />
+  <meta property="og:title" content="Weekend Gap · Method" />
+  <meta property="og:description" content="How Weekend Gap measures whether the Solana price of a tokenized stock called Monday&#39;s open, and what it adds to the Builder Kit&#39;s closed-market view. Data by Coingecko API." />
+  <meta property="og:url" content="https://tradersirin-hash.github.io/weekend-gap/method.html" />
+  <meta property="og:image" content="https://tradersirin-hash.github.io/weekend-gap/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Weekend Gap: when Wall Street closes, Solana keeps pricing US stocks. Did it get Monday right?" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Weekend Gap · Method" />
+  <meta name="twitter:description" content="How Weekend Gap measures whether the Solana price of a tokenized stock called Monday&#39;s open, and what it adds to the Builder Kit&#39;s closed-market view. Data by Coingecko API." />
+  <meta name="twitter:image" content="https://tradersirin-hash.github.io/weekend-gap/assets/og.png" />
+  <!-- /page-meta -->
   <link rel="stylesheet" href="assets/app.css" />
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
 </head>
@@ -13,6 +28,17 @@
     <article class="prose">
       <h1>Method</h1>
       <p class="lede">US stocks trade on their home markets about 33 hours a week. Tokenized versions of the same stocks trade on Solana around the clock. When the home market is shut, the Solana price is set by Solana traders, who have no listed price to arbitrage against. Weekend Gap asks one question each break: was that price right?</p>
+
+      <h2 id="builder-kit">What this adds to the Builder Kit's closed-market view</h2>
+      <p>The Long Tail Builder Kit's tokenized-stocks recipe has a section on price moves while the US market is closed. For one token at a time, it takes 30 days of hourly <code>/coins/{id}/market_chart</code> prices, splits every hourly move into NYSE session, weeknight and weekend or holiday, and lists the token's move over its last four closed stretches. It describes how much a token moves while the market is shut. Weekend Gap shares no code with it and asks a different question: <b>was that move right?</b></p>
+      <ul>
+        <li><b>A scored forecast, not a description.</b> Each break's weekend move is checked against the gap the stock actually opened with: direction called, error removed against the naive "reopens at the last close" guess, and how much of the gap was priced in. The recipe never compares a closed-market move with the next open.</li>
+        <li><b>Every break since July 2025, every liquid stock.</b> All weekends and holidays since tokenized stocks reached Solana, for every tokenized stock and ETF with enough Solana liquidity, each kept as an edition with its own scorecard, plus a season page and a page per stock. The recipe covers one token and 30 days.</li>
+        <li><b>Solana pool prices at the times that matter.</b> Prices come from each stock's most traded Solana pool (onchain pool OHLCV), not from an aggregate price. The call is read at 8:00 PM ET, the moment US overnight venues reopen, and again at 9:00 AM ET. That split is the finding: by the evening call the Solana price removes only a small part of the naive error, and by 9:00 AM ET, after US overnight and pre-market trading, several times as much (see the season page). The price is found after US venues reopen, not in the Solana-only window. The recipe's "weeknight" bucket mixes those hours together.</li>
+        <li><b>Cross-checks that could prove it wrong.</b> The same breaks are re-scored against Coingecko's all-venue tokenized price (<code>/rwas/{id}/market_chart</code>), on Coingecko's own choice of pool per token, with later reference times and on liquid pools only. Thin and extreme rows are excluded in plain view and counted.</li>
+        <li><b>Solana state, read from the chain.</b> Token-2022 Scaled UI Amount multipliers are read from every mint, and breaks with a scheduled change are flagged so a dividend or split does not pass for a price gap. Every transaction the issuers' mint authorities signed since July 2025 is counted by market session, which shows whether issuers create supply while the market is shut.</li>
+        <li><b>Issuer and pool spreads by session.</b> The same stock from different issuers and pools is compared hour by hour, open, weeknight and closed.</li>
+      </ul>
 
       <h2>What is measured</h2>
       <p>For every <b>market break</b> (a weekend, a holiday, or both) and every tokenized US stock or ETF with enough liquidity on Solana, four prices are read from the stock's most traded Solana pool:</p>
@@ -67,6 +93,7 @@
         <li>Hourly candles: the price at a time is the last trade in the hour before it. A thin pool may not trade right at the close or the reference.</li>
         <li>Prices are in USD as computed for each pool. For pools paired with SOL, that includes SOL's own USD price.</li>
         <li>A token joins the report when it has at least $20,000 of daily volume and $50,000 of liquidity on Solana at build time. Once in, it stays while it keeps a quarter of that volume and half that liquidity, so a quiet day does not drop a stock and rewrite its past breaks. The pools followed per token are the three largest by liquidity, plus pools followed before that are still listed with at least $10,000. A build without a key keeps only the 25 most traded tokens.</li>
+        <li>Because the list of tokens is chosen again at every build, a past scorecard can change slightly: a token that newly qualifies is measured on every earlier break its pool history covers, and one that drops below the bars leaves. Example: the scorecard for the weekend of Dec 5–6, 2026 was first published on Dec 7 with 27 of 47 stocks called. On Dec 10 it read 28 of 48, after HTZ (called), WULF (missed) and WEN (too thin to score) joined and SPHR (missed) left.</li>
       </ul>
 
       <h2>Not advice</h2>

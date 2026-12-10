@@ -2,7 +2,9 @@
 
 **When Wall Street closes, Solana keeps pricing US stocks. Did it get Monday right?**
 
-**Live report: https://tradersirin-hash.github.io/weekend-gap/**, rebuilt by GitHub Actions every two hours over the weekend, on Monday morning for the scorecard and after each US close.
+**Live report: https://tradersirin-hash.github.io/weekend-gap/**, rebuilt by a scheduled GitHub Actions workflow: through the weekend, on Monday after the open for the scorecard, and after US closes. · **Demo video (2:20):** https://x.com/TraderSirin/status/2130384550962557423
+
+**What is new here.** The Builder Kit's tokenized-stocks recipe shows how much one token moves while the US market is closed. Weekend Gap checks whether that move was *right*: for every weekend and holiday since July 2025 and every liquid tokenized stock, it scores the Solana price against the gap the stock actually opened with, cross-checks the score on independent prices, and reads the issuers' mint activity and Scaled UI multipliers from Solana. [Details below](#compared-with-the-builder-kit-recipe).
 
 Weekend Gap is a weekly research report on tokenized US stocks and ETFs on Solana. Every weekend and holiday, it measures:
 
@@ -17,6 +19,58 @@ Built for *Long Tail: a Coingecko API Hackathon on Solana* (Analytics, Data & Me
 | This weekend | Season | One stock |
 |---|---|---|
 | ![The edition for the weekend of Nov 28–29, 2026](docs/edition.jpg) | ![Season: 78 breaks since July 2025](docs/season.jpg) | ![TSLA: weekends, issuers and Solana price](docs/stock.jpg) |
+
+## What it found
+
+From the season page (live numbers move a little with every build; the page has the current ones):
+
+- **Direction, mostly yes.** On about 64% of more than 1,500 scored stock-weekends since July 2025, the Solana price at 8:00 PM ET the evening before the open pointed the same way as the gap the stock opened with.
+- **Size, mostly no.** At that moment the Solana price had removed less than a tenth of the error of assuming the stock reopens at its last close. By 9:00 AM ET, after US overnight and pre-market trading, it had removed more than a third. The weekend price follows the news; the gap gets priced once US venues reopen.
+- **Issuers stay out of it.** The market is shut for about 31% of the hours, but the issuers' mint authorities signed under 1% (Backpack) and about 5% (xStocks) of their Solana transactions in those hours. Over the weekend the price is left to the pools.
+
+## For judges
+
+How each point in the track's "What judges look for" is covered, with where to check it:
+
+| Criterion | Evidence |
+|---|---|
+| **Usefulness:** a real problem for a specific user; would someone use it next week? | For people who hold, trade, make markets in or write about tokenized US stocks on Solana, the question every weekend is whether the Solana price means anything before Wall Street reopens. Each Monday a new edition answers it with a scorecard, and the weekend before that, a live view shows each stock's move so far. Next week: the edition for Dec 12–13 is scored on Monday, Dec 14. Each stock has its own page, and writers can embed a live card for one stock (`embed.html?id=nvidia`). |
+| **Coingecko data at work** | Nine endpoints ([below](#how-coingecko-api-is-used)), from the RWA issuer lists to hourly onchain pool OHLCV. Two Analyst endpoints serve as independent cross-checks of the result, not as decoration. The site lists every call behind the current build, with counts, at the bottom of *This weekend*. |
+| **Execution:** works end to end; a judge can run it from the README | `npm run serve` works right after cloning, because the built data is in the repository. `npm run data` rebuilds everything with an Analyst key, a Demo key or no key at all. `npm test` runs the calendar, measurement, report and page tests. There are no npm dependencies. A scheduled GitHub Actions workflow rebuilds and deploys the live site. |
+| **Solana integration** | Every price is a Solana DEX pool price. Mint accounts are read with `getMultipleAccounts` (Token-2022, Scaled UI Amount multipliers, scheduled changes). The issuers' mint-authority transactions are read with `getSignaturesForAddress` and split by market session ([below](#how-solana-is-used)). |
+| **Design and demo** | A 2:20 captioned demo video (link at the top). Each edition opens with a plain-language lead and its headline numbers, then the chart and the scorecard. The live site works on a phone (checked at 375 px wide). |
+
+The track's lens, *"is the insight original and accurate, and would people share it?"*, point by point:
+
+- **Original.** Weekend Gap scores the weekend price of tokenized stocks against the next open, break by break since they reached Solana. The Builder Kit recipe on the same topic describes moves and does not score them ([comparison](#compared-with-the-builder-kit-recipe)). The findings above, a weak forecast that sharpens once US venues reopen and issuers that almost never mint while the market is shut, come from this measurement.
+- **Accurate.**
+  - All four prices of a stock come from the same pool.
+  - Thin and extreme rows are excluded in plain view and counted.
+  - Every break is re-scored on Coingecko's all-venue tokenized price, on Coingecko's own pool choice, at later reference times and on liquid pools only. The season page shows each result next to the main one.
+  - The NYSE calendar, with its holidays and early closes, is tested.
+  - The [Method page](https://tradersirin-hash.github.io/weekend-gap/method.html) states the limits, including how a past scorecard can change when a token joins or leaves the universe, with a real example.
+  - Every figure in the editions, the season page and the stock pages is computed by `npm run data` from the API responses and the chain; none is entered by hand.
+- **Shareable.**
+  - Every edition has its own link (`?e=2026-12-07`).
+  - Each edition has a "Share this edition" text with a copy button.
+  - A link to the site unfurls with the newest scorecard in the preview: the build writes it into the page's Open Graph and X card tags.
+  - Writers get an embeddable live card per stock.
+
+## Compared with the Builder Kit recipe
+
+The Long Tail Builder Kit's tokenized-stocks recipe has a section on price moves while the US market is closed. For one token, it splits 30 days of hourly `/coins/{id}/market_chart` prices by NYSE session and lists the token's last four closed-market moves. Weekend Gap shares no code with it. It goes further in these ways:
+
+| | Builder Kit recipe, section 5 | Weekend Gap |
+|---|---|---|
+| Question | How much does a token move while the market is closed? | Was that move right about the next open? |
+| Score | None | Direction called, error removed against "reopens at the last close", gap priced in |
+| Coverage | One token, last 30 days | Every liquid tokenized stock and ETF, every break since July 2025, kept as editions |
+| Price | Aggregate coin price | The stock's most traded Solana pool, at the last close, at 8:00 PM ET (US overnight venues reopen), 9:00 AM and 10:00 AM ET |
+| Checks | None | All-venue tokenized price, Coingecko's own pool choice, later reference times, liquid pools only |
+| Solana chain data | None | Scaled UI multipliers and scheduled changes per mint; issuer mint-authority transactions by session |
+| Issuers and pools | Lists them | Hour-by-hour price spread between issuers and pools, by session |
+
+The same comparison is on the [Method page](https://tradersirin-hash.github.io/weekend-gap/method.html#builder-kit).
 
 ## Run it
 
@@ -92,6 +146,7 @@ src/candles.mjs          hourly pool OHLCV in cacheable windows
 src/solana.mjs           mint accounts over Solana JSON-RPC
 src/analysis.mjs         measurements and scores (pure functions)
 src/report.mjs           editions, season, per-stock files
+src/pagemeta.mjs         link-preview tags and the lead line written into site/*.html at build time
 site/                    the report (static HTML, CSS and ES modules, no build step)
 site/lib/calendar.js     NYSE sessions, holidays and early closes in US Eastern time
 test/                    node:test suites
