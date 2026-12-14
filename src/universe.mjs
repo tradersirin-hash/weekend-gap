@@ -7,8 +7,9 @@
 //      (with an Analyst key, /rwas/{id}?tokens=true confirms the Solana mint belongs to that RWA)
 //   4. /onchain/networks/solana/tokens/{address}/pools: the pools each one trades in
 //
-// Tokens and pools followed by the previous build stay in on looser bars, so a quiet day does not drop a stock or a
-// pool and rewrite its past breaks; new ones join as they qualify.
+// Tokens followed by the previous build stay while their Solana liquidity holds, whatever the day's volume: 24h volume
+// read over a weekend or holiday is close to nothing even for stocks that trade well on weekdays, and dropping them would
+// rewrite their past breaks. Pools followed before stay on a lower liquidity bar. New tokens join as they qualify.
 const DAY = 86400e3;
 
 // Issuers with tokenized US stocks on Solana. Used without a key, where every call counts.
@@ -19,7 +20,7 @@ const PRE_IPO_ISSUERS = new Set(["prestocks-ecosystem", "republic-tokenized-pre-
 
 const STABLE_QUOTES = new Set(["USDC", "USDT", "PYUSD", "USDG", "USD1", "USDS", "FDUSD", "AUSD"]);
 
-export const KEEP = { volume: 1 / 4, reserve: 1 / 2, poolReserve: 10000 };
+export const KEEP = { reserve: 1 / 2, poolReserve: 10000 };
 
 export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000, maxTokens = 100, maxPools = 3, previous = [], log = console.log } = {}) {
   // mint -> pool addresses the previous build followed
@@ -54,13 +55,13 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
     log(`  keyless: kept ${candidates.length} of ${before} tokens that belong to each issuer's most traded RWAs`);
   }
 
-  // 2. Solana liquidity, 30 mints per call
+  // 2. Solana liquidity, 30 mints per call (refetched after 6 hours, so a weekday build does not read the weekend's volume)
   const market = new Map();
   for (let i = 0; i < candidates.length; i += 30) {
     const batch = candidates.slice(i, i + 30).map((c) => c.mint);
     const d = await cg.get(`/onchain/networks/solana/tokens/multi/${batch.join(",")}`, {}, {
       tpl: "/onchain/networks/{network}/tokens/multi/{addresses}",
-      ttl: DAY,
+      ttl: 6 * 3600e3,
     });
     for (const t of d?.data || []) {
       const a = t.attributes;
@@ -72,7 +73,7 @@ export async function buildUniverse(cg, { minVolume = 20000, minReserve = 50000,
     }
   }
   const qualifies = (c) => c.volume24h >= minVolume && c.reserve >= minReserve;
-  const stays = (c) => before.has(c.mint) && c.volume24h >= minVolume * KEEP.volume && c.reserve >= minReserve * KEEP.reserve;
+  const stays = (c) => before.has(c.mint) && c.reserve >= minReserve * KEEP.reserve;
   const liquid = candidates
     .map((c) => ({ ...c, ...(market.get(c.mint) || { volume24h: 0, reserve: 0 }) }))
     .filter((c) => qualifies(c) || stays(c))

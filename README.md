@@ -24,7 +24,7 @@ Built for *Long Tail: a Coingecko API Hackathon on Solana* (Analytics, Data & Me
 
 From the season page (live numbers move a little with every build; the page has the current ones):
 
-- **Direction, mostly yes.** On about 64% of more than 1,500 scored stock-weekends since July 2025, the Solana price at 8:00 PM ET the evening before the open pointed the same way as the gap the stock opened with.
+- **Direction, mostly yes.** On about 64% of roughly 1,500 scored stock-weekends since July 2025, the Solana price at 8:00 PM ET the evening before the open pointed the same way as the gap the stock opened with.
 - **Size, mostly no.** At that moment the Solana price had removed less than a tenth of the error of assuming the stock reopens at its last close. By 9:00 AM ET, after US overnight and pre-market trading, it had removed more than a third. The weekend price follows the news; the gap gets priced once US venues reopen.
 - **Issuers stay out of it.** The market is shut for about 31% of the hours, but the issuers' mint authorities signed under 1% (Backpack) and about 5% (xStocks) of their Solana transactions in those hours. Over the weekend the price is left to the pools.
 

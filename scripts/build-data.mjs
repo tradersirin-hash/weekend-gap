@@ -92,7 +92,7 @@ async function fetchDataset() {
 
   log("1/3 Universe: issuers, Solana tokens, liquidity, pools");
   const previous = previousUniverse();
-  if (previous.length) log(`  the last build covered ${previous.length} stocks and ETFs; they stay in on looser bars`);
+  if (previous.length) log(`  the last build covered ${previous.length} stocks and ETFs; they stay while their Solana liquidity holds`);
   const universe = await buildUniverse(cg, { log, previous, ...(keyless ? { maxTokens: 25, maxPools: 2 } : {}) });
   mkdirSync("cache", { recursive: true });
   writeFileSync(UNIVERSE, JSON.stringify(universe));

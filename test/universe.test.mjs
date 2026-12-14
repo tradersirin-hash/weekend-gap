@@ -6,15 +6,17 @@ import { buildUniverse } from "../src/universe.mjs";
 const MARKET = {
   MintA: [100000, 200000], // qualifies
   MintB: [8000, 60000], // volume too low for a newcomer, enough to stay
-  MintC: [3000, 200000], // too little volume even to stay
+  MintC: [0, 200000], // no volume at all (a weekend): too little for a newcomer, enough to stay
   MintD: [30000, 40000], // liquidity too low for a newcomer, enough to stay
+  MintE: [50000, 20000], // liquidity too low even to stay
 };
-const STOCK = { MintA: "aaa", MintB: "bbb", MintC: "ccc", MintD: "ddd" };
+const STOCK = { MintA: "aaa", MintB: "bbb", MintC: "ccc", MintD: "ddd", MintE: "eee" };
 const POOLS = {
   MintA: [["P1", 500000], ["P2", 300000], ["P3", 100000], ["P4", 50000], ["P5", 15000], ["P6", 5000]],
   MintB: [["B1", 60000]],
   MintC: [["C1", 200000]],
   MintD: [["D1", 40000]],
+  MintE: [["E1", 20000]],
 };
 
 function fakeCg() {
@@ -63,9 +65,9 @@ test("a first build takes only tokens over both bars, and the largest pools", as
   assert.deepEqual(pools(u, "MintA"), ["P1", "P2", "P3"]);
 });
 
-test("tokens from the last build stay in on looser bars, but not below them", async () => {
-  const u = await buildUniverse(fakeCg(), { log: () => {}, previous: prev({ MintB: ["B1"], MintC: ["C1"], MintD: ["D1"] }) });
-  assert.deepEqual(mints(u), ["MintA", "MintB", "MintD"]);
+test("tokens from the last build stay while their liquidity holds, whatever the day's volume, and leave when it falls", async () => {
+  const u = await buildUniverse(fakeCg(), { log: () => {}, previous: prev({ MintB: ["B1"], MintC: ["C1"], MintD: ["D1"], MintE: ["E1"] }) });
+  assert.deepEqual(mints(u), ["MintA", "MintB", "MintC", "MintD"]);
 });
 
 test("pools from the last build stay while still listed with some liquidity", async () => {
